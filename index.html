@@ -688,6 +688,7 @@ async function ensureExtras(){
   const quiet = ['ev', 'streak', 'fe'];
   const turkeyMoved = (FE ? FE.turkey_market_id : null) !== prevTurkey;
   if (stale.every(k => quiet.includes(k)) && !firstLoad.includes('fe') && !turkeyMoved && cur === page) {
+    const rb = $('#rb'); if (rb) rb.innerHTML = feastBanner();
     const sw = $('#stkw'); if (sw) sw.innerHTML = streakBadge();
     return;
   }
@@ -789,6 +790,37 @@ const meter = () => {
 const feastEnd = () => FE ? new Date(FE.ends_at).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '';
 const myTix = () => (FE && FE.mine) ? +FE.mine.tickets || 0 : 0;
 
+// Thanksgiving banner: the community meter plus today's Turkey Market, on every page for the whole feast (and 3 days after)
+function feastBanner(compact){
+  if (!FE) return '';
+  const endMs = new Date(FE.ends_at).getTime();
+  if (Date.now() > endMs + 3 * 864e5) return '';
+  const over = Date.now() >= endMs, p = feastPct(), tm = FE.turkey_market_id ? markets.find(m => m.id === FE.turkey_market_id) : null;
+  // the event is over and the results are in: one results banner, the same for everybody
+  if (over && FE.rolled) {
+    const R = FE.raffle || {}, met = !!FE.goal_met;
+    const win = R.winner
+      ? (R.winner_is_me ? `🎉 <b>Congratulations, ${esc(R.winner)}, you won the Turkey Raffle!</b> ${fnum(R.prize)} tokens are yours.` : `🎉 <b>Congratulations to ${esc(R.winner)}</b>, the winner of the Turkey Raffle and ${fnum(R.prize)} tokens!`)
+      : 'Nobody earned a raffle ticket this year, so there was no raffle winner.';
+    const com = met
+      ? '🦃 <b>Congrats, everybody did it!</b> The community filled the meter and the prizes were paid.'
+      : `😞 <b>Aw shucks.</b> The community meter did not fill up this time${pen() > 0 ? `, so everyone's balance was cut by ${pen()}%` : ''}. Better luck next time!`;
+    const watch = R.winner ? '<a class="pill" href="javascript:void(0)" onclick="replayRaffle()">🎟️ Watch the raffle again</a>' : '';
+    return `<div class="feast-bar ${met ? 'fb-win' : 'fb-lose'}"><div class="fb-top"><span class="chip ev">THANKSGIVING RESULTS</span></div>
+      <div class="fb-res" style="margin-top:10px"><div class="fb-w">${win}</div><div class="fb-c">${com}</div></div>
+      ${watch ? `<div class="fb-ev"><span class="ev-txt">Thank you for playing!</span><span class="links">${watch}</span></div>` : ''}</div>`;
+  }
+  const msg = over
+    ? (FE.rolled ? (FE.goal_met ? 'The community filled the meter. Prizes were paid!' : `The meter fell short, so no community prizes were paid${pen() > 0 ? ` and every balance was cut by ${pen()}%` : ''}.`) : 'Dinner is served! Counting the results...')
+    : (p >= 100 ? 'The meter is FULL! Keep contributing, prizes are paid at Thanksgiving.' : `Fill the meter together for prizes${pen() > 0 ? `. If we do not, <b>everybody's balance is cut by ${pen()}%</b>!` : '!'}`);
+  const txt = over ? 'The Thanksgiving event is over. Thank you for playing!'
+    : tm ? `🦃 <b>Today's Turkey Market:</b> <a href="#/market/${tm.id}">${esc(tm.question)}</a> Cash out on it today for 2× profit!`
+    : 'Trade, send favors and earn turkey tickets for the 1,500-token raffle.';
+  const ev = `<div class="fb-ev"><span class="ev-txt">${txt}</span></div>`;
+  const top = `<div class="fb-top"><span class="chip ev">THANKSGIVING FEAST</span><b>${fnum(FE.total)} / ${fnum(FE.goal)} points (${Math.floor(p)}%)</b><span class="sp"></span><span class="rc" style="background:#ffffff33;border-color:#ffffff66;color:#fff">Your points: <b>${fnum(FE.mine.points)}</b></span></div>`;
+  // on the feast page itself the big meter is right below, so only the top line and the event row show
+  return `<div class="feast-bar">${top}${compact ? '' : `${meter()}<div class="fb-msg">${msg}</div>`}${ev}</div>`;
+}
 // (the separate event banner is gone, it is part of the feast banner now)
 function eventBanner(){ return ''; }
 
@@ -1382,7 +1414,7 @@ function render(){
     ${owner ? link('admin', 'Admin tools') : ''}
     <div class="navref"><span class="mut">Your referral link</span><input readonly value="${esc(refLink())}" onclick="this.select()" aria-label="Your referral link"><button onclick="navigator.clipboard.writeText(refLink());toast('Link copied!')">Copy link</button></div>
     <a href="#/account" class="me${pg === 'account' || pg === 'inventory' ? ' on' : ''}${meBn ? ' bn' : ''}"${meBn ? ` style="${esc(bannerStyle(meBn))}"` : ''}>${avatar(me.username, 30)}<span style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis">${esc(me.username)}</b><span class="mut">${(+me.balance).toFixed(0)} tokens</span></span></a>
-    </nav><main>${PAGE_STICKERS}${body}</main></div><div id="stkw">${streakBadge()}</div>`;
+    </nav><main>${PAGE_STICKERS}<div id="rb">${feastBanner()}</div>${body}</main></div><div id="stkw">${streakBadge()}</div>`;
 
   for (const k in keep) { const el = document.getElementById(k); if (el) el.value = keep[k]; }
   if (pg === 'admin') { showShopPreview(); showSpecialPreview(); }
