@@ -610,9 +610,9 @@ async function auth(login){
 
 // ---------- data ----------
 const AT = {}, LOADED = {};
-const TTL = {ev:60e3, act:60e3, pts:300e3, lb:30e3, final:300e3, staff:60e3, inv:60e3, pr:60e3, streak:60e3, sboard:60e3, co:60e3, shop:60e3, special:60e3, te:30e3, stats:30e3, hist:30e3, ideas:30e3, fe:30e3, fa:30e3};
-const EXTRAS = {markets:['act'], market:['pts'], leaderboard:['lb','final','sboard'], admin:['staff','inv','final','special'], suggest:['pr'], review:['pr'], shop:['shop'], account:['stats','hist','shop'], inventory:['shop','special'], ideas:['ideas'], feast:['fe'], raffle:['fe'], favors:['fe','fa']};
-const BLOCKING = {leaderboard:1, admin:1, suggest:1, review:1, shop:1, account:1, inventory:1, ideas:1, feast:1, raffle:1, favors:1};
+const TTL = {ev:60e3, act:60e3, pts:300e3, lb:30e3, final:300e3, staff:60e3, inv:60e3, pr:60e3, streak:60e3, sboard:60e3, co:60e3, shop:60e3, special:60e3, te:30e3, stats:30e3, hist:30e3, ideas:30e3, fe:30e3};
+const EXTRAS = {markets:['act'], market:['pts'], leaderboard:['lb','final','sboard'], admin:['staff','inv','final','special'], suggest:['pr'], review:['pr'], shop:['shop'], account:['stats','hist','shop'], inventory:['shop','special'], ideas:['ideas']};
+const BLOCKING = {leaderboard:1, admin:1, suggest:1, review:1, shop:1, account:1, inventory:1, ideas:1};
 
 const FETCH = {
   ev: async () => { const r = await sb.rpc('referral_event_info'); REV = r.data || null; return r; },
@@ -662,8 +662,7 @@ const FETCH = {
     FE = r.data || null;
     if (!RAFFLE_CHECKED && !r.error) { RAFFLE_CHECKED = true; RAFFLE_PENDING = !!(FE && FE.show_raffle); }
     return r;
-  },
-  fa: async () => { const r = await sb.rpc('feast_my_favors'); FAV = r.data || []; return r; }
+  }
 };
 
 // number of unread ideas (only the owner can see everyone's ideas)
@@ -688,8 +687,7 @@ async function ensureExtras(){
   const cur = (location.hash.slice(2) || 'markets').split('/')[0];
   const quiet = ['ev', 'streak', 'fe'];
   const turkeyMoved = (FE ? FE.turkey_market_id : null) !== prevTurkey;
-  if (stale.every(k => quiet.includes(k)) && !firstLoad.includes('fe') && !turkeyMoved && cur === page && page !== 'feast' && page !== 'raffle' && page !== 'favors') {
-    const rb = $('#rb'); if (rb) rb.innerHTML = feastBanner();
+  if (stale.every(k => quiet.includes(k)) && !firstLoad.includes('fe') && !turkeyMoved && cur === page) {
     const sw = $('#stkw'); if (sw) sw.innerHTML = streakBadge();
     return;
   }
@@ -791,37 +789,6 @@ const meter = () => {
 const feastEnd = () => FE ? new Date(FE.ends_at).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '';
 const myTix = () => (FE && FE.mine) ? +FE.mine.tickets || 0 : 0;
 
-// ONE Thanksgiving banner: the community meter plus today's Turkey Market and the Favors / Raffle links, on every page for the whole feast (and 3 days after)
-function feastBanner(compact){
-  if (!FE) return '';
-  const endMs = new Date(FE.ends_at).getTime();
-  if (Date.now() > endMs + 3 * 864e5) return '';
-  const over = Date.now() >= endMs, p = feastPct(), tm = FE.turkey_market_id ? markets.find(m => m.id === FE.turkey_market_id) : null;
-  // the event is over and the results are in: one results banner, the same for everybody
-  if (over && FE.rolled) {
-    const R = FE.raffle || {}, met = !!FE.goal_met;
-    const win = R.winner
-      ? (R.winner_is_me ? `🎉 <b>Congratulations, ${esc(R.winner)}, you won the Turkey Raffle!</b> ${fnum(R.prize)} tokens are yours.` : `🎉 <b>Congratulations to ${esc(R.winner)}</b>, the winner of the Turkey Raffle and ${fnum(R.prize)} tokens!`)
-      : 'Nobody earned a raffle ticket this year, so there was no raffle winner.';
-    const com = met
-      ? '🦃 <b>Congrats, everybody did it!</b> The community filled the meter and the prizes were paid.'
-      : `😞 <b>Aw shucks.</b> The community meter did not fill up this time${pen() > 0 ? `, so everyone's balance was cut by ${pen()}%` : ''}. Better luck next time!`;
-    const watch = R.winner ? '<a class="pill" href="javascript:void(0)" onclick="replayRaffle()">🎟️ Watch the raffle again</a>' : '';
-    return `<div class="feast-bar ${met ? 'fb-win' : 'fb-lose'}"><div class="fb-top"><span class="chip ev">THANKSGIVING RESULTS</span></div>
-      <div class="fb-res" style="margin-top:10px"><div class="fb-w">${win}</div><div class="fb-c">${com}</div></div>
-      ${watch ? `<div class="fb-ev"><span class="ev-txt">Thank you for playing!</span><span class="links">${watch}</span></div>` : ''}</div>`;
-  }
-  const msg = over
-    ? (FE.rolled ? (FE.goal_met ? 'The community filled the meter. Prizes were paid!' : `The meter fell short, so no community prizes were paid${pen() > 0 ? ` and every balance was cut by ${pen()}%` : ''}.`) : 'Dinner is served! Counting the results...')
-    : (p >= 100 ? 'The meter is FULL! Keep contributing, prizes are paid at Thanksgiving.' : `Fill the meter together for prizes${pen() > 0 ? `. If we do not, <b>everybody's balance is cut by ${pen()}%</b>!` : '!'}`);
-  const txt = over ? 'The Thanksgiving event is over. Thank you for playing!'
-    : tm ? `🦃 <b>Today's Turkey Market:</b> <a href="#/market/${tm.id}">${esc(tm.question)}</a> Cash out on it today for 2× profit!`
-    : 'Trade, send favors and earn turkey tickets for the 1,500-token raffle.';
-  const ev = `<div class="fb-ev"><span class="ev-txt">${txt}</span>${over ? '' : `<span class="links"><a class="pill" href="#/favors">${svg(IC.favors)} Trade Favors</a><a class="pill" href="#/raffle">${svg(IC.raffle)} Turkey Raffle · ${myTix()}</a></span>`}</div>`;
-  const top = `<div class="fb-top"><span class="chip ev">THANKSGIVING FEAST</span><b>${fnum(FE.total)} / ${fnum(FE.goal)} points (${Math.floor(p)}%)</b><span class="sp"></span><span class="rc" style="background:#ffffff33;border-color:#ffffff66;color:#fff">Your points: <b>${fnum(FE.mine.points)}</b></span>${compact ? '' : '<a href="#/feast">Open the feast →</a>'}</div>`;
-  // on the feast page itself the big meter is right below, so only the top line and the event row show
-  return `<div class="feast-bar">${top}${compact ? '' : `${meter()}<div class="fb-msg">${msg}</div>`}${ev}</div>`;
-}
 // (the separate event banner is gone, it is part of the feast banner now)
 function eventBanner(){ return ''; }
 
@@ -839,144 +806,6 @@ const motwCard = m => {
     <div class="bar"><i style="width:${y*100}%"></i></div>
     <div class="split"><span style="color:var(--yes)">YES ${(y*100).toFixed(0)}%</span><span style="color:var(--no)">NO ${((1-y)*100).toFixed(0)}%</span></div>
     <div class="mut" style="margin-top:6px">${mState(m)}${m.closes_at ? ' · Closes ' + new Date(m.closes_at).toLocaleString() : ''}${mine ? ' · you have a position' : ''}</div>${quick}</div>`;
-};
-
-// ---------- Thanksgiving Feast page ----------
-const SRC = [
-  ['newbie',  '🌟 Your very first trade ever', '+50', ''],
-  ['daily',   '🌅 Your first trade of each day', '+7', 'once per player per day'],
-  ['suggest', '📜 Every approved market suggestion', '+15', ''],
-  ['favor',   '🧡 Every Trade Favor you send', '+3', 'up to 3 a day'],
-  ['referral','🍁 Every friend who joins with your link', '+20', '']
-];
-const tierText = () => {
-  const bands = Array.isArray(FE.bands) && FE.bands.length ? FE.bands : [
-    { from: 1, to: 1, reward: 1000 }, { from: 2, to: 5, reward: 750 }, { from: 6, to: 15, reward: 500 },
-    { from: 16, to: 30, reward: 331 }, { from: 31, to: null, reward: 150 }];
-  return bands.map(b => [b.to == null ? `#${b.from} and below` : b.from === b.to ? `#${b.from}` : `#${b.from} to #${b.to}`, b.reward]);
-};
-// turkey tickets from daily ROI
-const TIX = [[0, 1, 0], [1, 3, 1], [3, 6, 2], [6, 15, 3], [15, 25, 5], [25, 50, 10], [50, Infinity, 20]];
-const tixFor = r => r >= 50 ? 20 : r >= 25 ? 10 : r >= 15 ? 5 : r >= 6 ? 3 : r >= 3 ? 2 : r >= 1 ? 1 : 0;
-const tixRange = (a, b) => a === 0 ? 'Below 1%' : b === Infinity ? `${a}% and up` : `${a}% to ${b}%`;
-const notSetUp = (t) => `<h1>${t}</h1><div class="card"><b>This is not set up yet.</b><p class="mut">${esc(FEERR || 'No feast data was found.')} If this mentions the schema cache or a missing function, run thanksgiving.sql in the Supabase SQL Editor of the project your site uses.</p></div>`;
-
-function pgFeast(){
-  if (!FE) return notSetUp('Thanksgiving Feast');
-  const over = Date.now() >= new Date(FE.ends_at), p = feastPct(), mine = FE.mine || {};
-  const t = FE.totals || {}, lead = FE.leaders || [], roi = FE.roi || {};
-  const turkey = FE.turkey_market_id ? markets.find(m => m.id === FE.turkey_market_id) : null;
-  const rewards = SHOP.filter(isFeastReward);
-  const head = rewards.filter(x => x.id.includes('_head') || x.id.includes('_golden')), champ = rewards.filter(x => !head.includes(x));
-  const rows = lead.map((r, i) => lbRow(i, r.username, fnum(r.points) + ' pts · 🎟️ ' + r.tickets, 40)).join('');
-  const srcRows = SRC.map(([k, l, pts, note]) => `<tr><td>${l}${note ? ` <span class="mut">(${note})</span>` : ''}</td><td><b>${pts}</b></td><td>${fnum(t[k])}</td></tr>`).join('');
-  const tiers = tierText();
-  let results = '';
-  if (FE.rolled) {
-    const R = FE.raffle || {}, fin = FE.final || [];
-    results = `<div class="card feast-hero"><b style="font-size:18px">🍽️ The feast results</b>
-      <p style="margin-bottom:6px">${FE.goal_met ? `🎉 The community filled the meter with <b>${fnum(FE.total)}</b> points! <b>${FE.guests_paid || 0}</b> players received a reward by rank.${+mine.reward > 0 ? ` You received <b>${fnum(mine.reward)}</b> tokens.` : ''}` : `The meter finished at <b>${fnum(FE.total)}</b> of ${fnum(FE.goal)} points, so <b>no community prizes</b> were paid${pen() > 0 ? ` and <b>every balance was cut by ${pen()}%</b>${FE.penalized ? ` (${FE.penalized} players)` : ''}` : ''}. Thank you for playing!`}</p>
-      <p style="margin:6px 0">🎟️ Raffle winner: <b>${R.winner ? esc(R.winner) : 'nobody (no one earned a ticket)'}</b>${R.winner ? ` won <b>${fnum(R.prize)}</b> tokens (ticket #${R.ticket} of ${R.tickets_total})</p>` : ''}
-      <p style="margin:6px 0 0">🏆 Top contributors: ${fin.length ? fin.map(f => `#${f.place} ${nm(f.username)} (${fnum(f.points)})`).join(' · ') : 'none'}</p>
-      ${R.winner ? '<div class="row"><button class="tk" onclick="replayRaffle()">🎟️ Watch the raffle again</button></div>' : ''}</div>`;
-  }
-  return `<h1>Thanksgiving Feast</h1>
-  <div class="card feast-hero"><div class="split" style="flex-wrap:wrap"><div><div class="mut">Community meter</div><div class="pts">${fnum(FE.total)} <span class="mut" style="font-size:18px">/ ${fnum(FE.goal)} points</span></div></div>
-    <div style="text-align:right"><div id="fcd" style="font-weight:600">${feastCd()}</div><div class="mut">Ends ${feastEnd()}</div></div></div>
-    ${meter()}
-    <p style="margin:0">${over ? '' : (p >= 100 ? '🎉 The meter is full! Keep going, every point still counts toward the leaderboard. ' : 'Everybody works together. ')}<b>Community prizes are paid only if the meter is full when dinner is served.</b> The Turkey Raffle is paid either way. Contributors so far: <b>${FE.players}</b>.</p></div>
-  ${!over && !FE.rolled && pen() > 0 && p < 100 ? `<div class="card penalty-note"><b>Fill the meter, or everybody loses ${pen()}% of their balance!</b><p class="mut" style="margin:6px 0 0">If the meter is not full when dinner is served, every player's token balance is cut by ${pen()}%. We still need <b>${fnum(Math.max(0, FE.goal - FE.total))}</b> points, about <b>${fnum(Math.max(0, FE.goal - FE.total) / Math.max(1, Math.ceil((new Date(FE.ends_at) - Date.now()) / 864e5)))}</b> per day. Every trade, cash-out, favor and friend you bring in helps.</p></div>` : ''}
-  ${results}
-  <div class="stats">
-    <div class="card"><div class="mut">Your points</div><div class="big">${fnum(mine.points)}</div><div class="mut">${mine.rank ? 'Rank #' + mine.rank : 'Not on the board yet'}</div></div>
-    <div class="card"><div class="mut">Your turkey tickets 🎟️</div><div class="big">${mine.tickets || 0}</div><div class="mut">Today so far: ${(+roi.pct || 0).toFixed(2)}% ROI · <a href="#/raffle">how tickets work</a></div></div>
-    <div class="card"><div class="mut">All tickets in the bowl</div><div class="big">${fnum(t.tickets)}</div><div class="mut">Raffle prize ${fnum(FE.raffle_prize)} tokens</div></div>
-    <div class="card"><div class="mut">Turkey Market today 🦃</div>${turkey ? `<div style="margin-top:4px"><a href="#/market/${turkey.id}"><b>${esc(turkey.question)}</b></a></div><div class="mut">Cash out on it today for 2× profit</div>` : `<div class="mut" style="margin-top:6px">${over ? 'The feast is over.' : 'No open market is available to be picked right now.'}</div>`}</div>
-  </div>
-  <div class="two"><div>
-    <div class="card"><b>🍂 Where the points come from</b>
-      <table style="margin-top:8px"><tr><th>Action</th><th>Points</th><th>Community total</th></tr>${srcRows}</table>
-      <p class="mut" style="margin-bottom:0">Points count from every player at once.</p></div>
-    <div class="card"><b>🏆 Top contributors</b>${rows ? `<div class="lb" style="margin-top:10px"><div class="lbh"><span>#</span><span>Player</span><span>Points</span></div>${rows}</div>` : '<p class="mut">Nobody has contributed yet. Be the first!</p>'}</div>
-  </div><div>
-    <div class="card"><b>🎁 Prizes</b>
-      <p style="margin:8px 0 4px"><b>🌽 Everyone with ${FE.min_points}+ points,</b> paid by rank (only if the meter is full):</p>
-      <table>${tiers.map(([r, v]) => `<tr><td>${r}</td><td><b>${fnum(v)} tokens</b></td></tr>`).join('')}</table>
-      <p style="margin:4px 0"><b>🎟️ Turkey raffle:</b> one random ticket wins ${fnum(FE.raffle_prize)} tokens, whether or not the meter is full.</p>
-      <p style="margin:4px 0 8px"><b>🏅 Top 5:</b> a Thanksgiving banner and icon, yours to keep (only if the meter is full). #1 also gets the extra-special pair.</p>
-      ${champ.map(x => `<div style="margin:6px 0">${itemPrev(x)}<div class="mut">${esc(x.name)} · top 5</div></div>`).join('')}
-      ${head.map(x => `<div style="margin:6px 0">${itemPrev(x)}<div class="mut">${esc(x.name)} · #1 only</div></div>`).join('')}</div>
-    <div class="card feast-hero"><b>🎟️ Win ${fnum(FE.raffle_prize)} tokens in the Turkey Raffle!</b><p class="mut">Earn tickets every day from your return on investment. The better your day, the more tickets you get, up to 20 a day.</p><a class="btn tk" href="#/raffle">See how tickets work</a></div>
-    <div class="card turkey-note"><b>🦃 The Turkey Market</b><p class="mut" style="margin-bottom:0">At 12:00 AM Pacific every day, one open market is picked at random. It is the same market for everybody, and nobody knows which until the day begins. It gets highlighted on the Markets page, and all day long your profit when you <b>cash out</b> on it is <b>doubled</b>.</p></div>
-    <div class="card"><b>🧡 Trade Favors</b><p class="mut">Send a friend a favor worth 0.1% to 10%. They get that bonus on their next profitable cash-out worth over ${FE.favor_min_cashout || 200} tokens, and you give up the same percentage on yours.</p><a class="btn tk" href="#/favors">Send or check favors</a></div>
-  </div></div>`;
-}
-
-// ---------- Turkey Raffle page ----------
-function pgRaffle(){
-  if (!FE) return notSetUp('Turkey Raffle');
-  const over = Date.now() >= new Date(FE.ends_at), mine = FE.mine || {}, t = FE.totals || {}, roi = FE.roi || {};
-  const pct = +roi.pct || 0, tix = +mine.tickets || 0, all = +t.tickets || 0, chance = all > 0 ? tix / all * 100 : 0;
-  const cur = TIX.findIndex(([a, b]) => pct >= a && pct < b), curRow = cur < 0 ? 0 : cur;
-  const log = FE.tix_log || [];
-  const tierRows = TIX.map(([a, b, n], i) => `<tr${i === curRow && !over ? ' class="mine"' : ''}><td>${tixRange(a, b)}</td><td><b>${n}</b></td><td>${i === curRow && !over ? '← you are here today' : ''}</td></tr>`).join('');
-  const histRows = log.length ? `<table><tr><th>Day</th><th>ROI</th><th>Tickets</th></tr>${log.map(r => `<tr><td>${new Date(r.day + 'T12:00:00').toLocaleDateString([], {month:'short', day:'numeric'})}</td><td>${(+r.roi).toFixed(2)}%</td><td><b>${r.tickets}</b></td></tr>`).join('')}</table>` : '<p class="mut" style="margin-bottom:0">No finished days yet. Your first tickets arrive at midnight Pacific.</p>';
-  let result = '';
-  if (FE.rolled) {
-    const R = FE.raffle || {};
-    result = `<div class="card feast-hero"><b style="font-size:18px">🎟️ The raffle has been drawn</b><p style="margin-bottom:0">${R.winner ? `Winner: <b>${esc(R.winner)}</b> won <b>${fnum(R.prize)}</b> tokens (ticket #${R.ticket} of ${R.tickets_total}).` : 'Nobody earned a ticket, so there was no winner.'}</p>${R.winner ? '<div class="row"><button class="tk" onclick="replayRaffle()">🎟️ Watch the drawing again</button></div>' : ''}</div>`;
-  }
-  return `<h1>Turkey Raffle</h1>
-  <div class="card feast-hero"><div class="split" style="flex-wrap:wrap"><div><div class="mut">Grand prize</div><div class="pts">${fnum(FE.raffle_prize)} tokens</div></div>
-    <div style="text-align:right"><div id="fcd" style="font-weight:600">${feastCd()}</div><div class="mut">Drawn automatically when the feast ends</div></div></div>
-    <p style="margin:10px 0 0">One ticket is drawn at random, and the winner is the same for everybody. <b>The prize is paid whether or not the community meter is full.</b> <a href="#/feast">Open the feast</a></p></div>
-  ${result}
-  <div class="stats">
-    <div class="card"><div class="mut">Your tickets 🎟️</div><div class="big">${tix}</div><div class="mut">Earned from daily ROI</div></div>
-    <div class="card"><div class="mut">All tickets in the bowl</div><div class="big">${fnum(all)}</div></div>
-    <div class="card"><div class="mut">Your chance so far</div><div class="big">${chance.toFixed(1)}%</div></div>
-    <div class="card"><div class="mut">Your ROI today</div><div class="big">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</div><div class="mut">${over ? '' : `Worth ${tixFor(pct)} ticket${tixFor(pct) === 1 ? '' : 's'} if the day ended now`}</div></div>
-  </div>
-  <div class="two"><div>
-    <div class="card"><b>🍂 How tickets work</b>
-      <p>Every day, from midnight to 11:59 PM Pacific, we compare your <b>leaderboard number</b> (cash plus open stakes at cost) at the end of the day with the number at the start of the day.</p>
-      <p style="margin:0"><b>ROI = (end − start) ÷ start × 100.</b> Your ROI decides how many tickets you earn that day. Tickets are handed out when the day ends.</p>
-      ${roi.start != null ? `<p class="mut" style="margin:10px 0 0">Today: started at <b>${(+roi.start).toFixed(1)}</b>, now at <b>${(+roi.now).toFixed(1)}</b>.</p>` : ''}</div>
-    <div class="card"><b>📅 Your ticket history</b><div style="margin-top:8px">${histRows}</div></div>
-  </div><div>
-    <div class="card"><b>🎟️ Tickets per day</b><table style="margin-top:8px"><tr><th>Daily ROI</th><th>Tickets</th><th></th></tr>${tierRows}</table></div>
-  </div></div>`;
-}
-
-// ---------- Trade Favors page ----------
-function pgFavors(){
-  if (!FE) return notSetUp('Trade Favors');
-  const inn = FE.favor_in, max = +FE.favor_max || 10, left = Math.max(0, (FE.favor_limit || 3) - (FE.favors_sent_today || 0)), minC = +FE.favor_min_cashout || 200;
-  const owe = favOwe(), room = Math.floor((max - owe) * 10 + 1e-6) / 10, can = left > 0 && room >= 0.1 && FE.active;
-  const names = Object.keys(CO).filter(u => u !== me.username).sort((a, b) => a.localeCompare(b));
-  const hist = FAV.length ? `<table><tr><th>When</th><th></th><th>Player</th><th>Size</th><th>Their bonus</th><th>Your cost</th></tr>${FAV.map(f => {
-    const out = f.dir === 'out';
-    const bonus = f.used_at ? `Used${+f.used_amount > 0 ? ' (+' + (+f.used_amount).toFixed(1) + ' tokens)' : ''}` : 'Waiting';
-    const cost = !out ? '<span class="mut">-</span>' : f.cost_paid_at ? `Paid (−${(+f.cost_amount).toFixed(1)} tokens)` : `Owed: ${(+f.pct).toFixed(1)}% on your next qualifying cash-out`;
-    return `<tr><td>${new Date(f.created_at).toLocaleString()}</td><td>${out ? '📤 Sent to' : '📥 Received from'}</td><td>${nm(f.other)}</td><td>${(+f.pct).toFixed(1)}%</td><td>${out ? bonus : (f.used_at ? bonus : 'Waiting for your next qualifying cash-out')}</td><td>${cost}</td></tr>`;
-  }).join('')}</table>` : '<p class="mut">No favors yet.</p>';
-  return `<h1>Trade Favors</h1><p class="mut" style="max-width:760px">Giving season! Send another player a favor worth <b>0.1% to 10%</b>. On their next <b>profitable cash-out worth over 200 tokens</b>, they get that percentage of their profit as a bonus. It costs you the same: <b>the same percentage comes off the profit of your own next profitable cash-out worth over 200 tokens</b>. Smaller cash-outs are not affected. Each favor you send adds 3 points to the feast meter. You can send up to ${FE.favor_limit} a day, a player can only have one favor waiting at a time, and you can never owe more than ${max}% at once. Favors end with the feast.</p>
-  ${inn ? `<div class="card favor-in"><span class="pct-pill">+${(+inn.pct).toFixed(1)}%</span> <b>🎁 ${nm(inn.from)} sent you a favor!</b><p class="mut" style="margin-bottom:0">It will be added to your next profitable cash-out worth over 200 tokens.</p></div>` : '<div class="card"><b>📥 No favor waiting for you</b><p class="mut" style="margin-bottom:0">When a friend sends you one, it shows at the top of every page.</p></div>'}
-  ${owe > 0 ? `<div class="card"><b>📤 You owe ${owe.toFixed(1)}%</b><p class="mut" style="margin-bottom:0">${owe.toFixed(1)}% of the profit on your next profitable cash-out worth over 200 tokens will be given up to pay for the favors you sent. The cash-out totals on the site already include it.</p></div>` : ''}
-  <div class="card narrow"><b>📤 Send a favor</b> <span class="mut">(${left} left today${owe > 0 ? ', you can still add up to ' + Math.max(0, room).toFixed(1) + '%' : ''})</span>
-    <input id="fu" list="fl" placeholder="Player username" autocomplete="off"><datalist id="fl">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <div class="split" style="margin-top:12px"><span class="mut">Favor size</span><span class="pct-pill" id="fpv">1.0%</span></div>
-    <input id="fp" type="range" min="0.1" max="${can ? Math.min(max, room) : max}" step="0.1" value="${Math.min(1, can ? room : 1)}" oninput="$('#fpv').textContent=(+this.value).toFixed(1)+'%'" style="margin-top:0">
-    <div class="split mut"><span>0.1%</span><span>${can ? Math.min(max, room).toFixed(1) : max}%</span></div>
-    <p class="mut" style="margin:8px 0 0">They gain this much on their next qualifying cash-out, and you give up this much on yours.</p>
-    <div class="row"><button class="tk" ${can ? '' : 'disabled'} onclick="sendFavor()">🧡 Send favor</button></div></div>
-  <h2>Favor history</h2><div class="card">${hist}</div>`;
-}
-const sendFavor = async () => {
-  const to = $('#fu').value.trim(), pct = +$('#fp').value;
-  if (!to) return toast('Type the username of the player.');
-  if (!confirm(`Send ${to} a ${pct.toFixed(1)}% favor?\n\nThey get +${pct.toFixed(1)}% on their next profitable cash-out worth over 200 tokens, and you get ${pct.toFixed(1)}% less on yours.`)) return;
-  await rpc('feast_send_favor', {p_to:to, p_pct:pct}, '🧡 Favor sent! +3 feast points');
 };
 
 // ---------- the raffle drawing animation ----------
@@ -1204,16 +1033,13 @@ const pgRules = () => `<h1>Rules</h1><div class="card" style="max-width:760px">
 </ul>
   <h2>Market of the Week</h2><p>One featured market sits at the top of the Markets page each week and resolves on Friday. If you win, or cash out at a profit, you earn <b>2 times your profit</b>. If you lose or cash out at a loss, it works as usual, with no extra loss.</p>
   <h2>Rewards</h2><p>You earn <b>300 tokens</b> for every market you suggest that gets approved. You earn <b>300 tokens</b> for every friend who signs up with your referral link and confirms their email (they get 100 too).</p>
-  <h2>Thanksgiving Feast</h2><p>From now until <b>Thanksgiving</b>, everybody fills one big community meter together on the <a href="#/feast">Thanksgiving Feast</a> page. Your <b>very first trade ever</b> adds 50 points, and your first trade of any other day adds 7. Every <b>approved market suggestion</b> adds 15, every <b>Trade Favor</b> you send adds 3, and every friend who joins with your link adds 20. <b>Prizes are paid only if the meter is full when dinner is served, and if it is not full, everybody's balance is cut by 30%.</b> If it is full, every player with 25 or more points gets tokens by rank: <b>1,000</b> for #1, <b>750</b> for #2 to #5, <b>500</b> for #6 to #15, <b>331</b> for #16 to #30, and <b>150</b> for everybody below that. The top 5 also win Thanksgiving banners and icons.</p>
   <h2>Turkey Market</h2><p>At 12:00 AM Pacific every day, one open market becomes the <b>Turkey Market</b>. It is the same market for everyone, and nobody knows which one until the day begins, when it is highlighted on the Markets page. For that day, your profit when you <b>cash out</b> on it is <b>doubled</b>. It never stacks with the Market of the Week.</p>
-  <h2>Trade Favors</h2><p>Send another player a favor worth 0.1% to 10%. On their next <b>profitable cash-out worth over 200 tokens</b>, they get that percentage of their profit as a bonus. It costs you the same: that percentage comes off the profit of <b>your</b> next profitable cash-out worth over 200 tokens. You can send 3 a day, each player can have one favor waiting at a time, and you can never owe more than 10% at once. A favor waiting for you shows at the top of every page. Favors end with the feast.</p>
-  <h2>Turkey Tickets</h2><p>Every day (midnight to 11:59 PM Pacific) your <b>ROI</b> is your leaderboard number at the end of the day minus the number at the start of the day, divided by the start-of-day number, times 100. Under 1% earns 0 tickets, 1% to 3% earns 1, 3% to 6% earns 2, 6% to 15% earns 3, 15% to 25% earns 5, 25% to 50% earns 10, and 50% or more earns 20. When the feast ends, one ticket is drawn at random and its owner wins <b>1,500 tokens</b> (whether or not the meter is full). The winner is the same for everybody, and the drawing is shown the next time you load the site. See the <a href="#/raffle">Turkey Raffle</a> page.</p>
   <h2>Player profiles</h2><p>Click any player on a leaderboard to see their portfolio and trade history. You can hide yours from other players on your Account page.</p>
   <h2>Daily streaks</h2><p>Make at least 5 trades in a day to build a streak. Buys and cash-outs both count, and days run midnight to midnight Pacific Time. Each streak day adds 0.1% to the profit on your cash-outs, up to 10%. Missing a day resets the bonus to 0%.</p>
   <h2>Usernames and profiles</h2><p>Keep usernames and profile choices appropriate. Names that imitate staff are not allowed.</p>
   <h2>Fair play</h2><p>One account per person. Duplicate accounts or cheating can lead to disqualification. Collusion with other users is highly prohibited, though influencing the results of a market is encouraged. Automated trading programs will result in immediate disqualification.</p></div>`;
 
-const pgSuggest = () => `<h1>Suggest a market</h1><p class="mut">An admin reviews every suggestion before it goes live. Approved suggestions add 15 points to the Thanksgiving Feast!</p>
+const pgSuggest = () => `<h1>Suggest a market</h1><p class="mut">An admin reviews every suggestion before it goes live.</p>
   <div class="card narrow"><input id="sq" placeholder="Will ... happen by ...?" maxlength="300">
   <div class="row"><label class="mut">Closes (optional)<input id="sd" type="datetime-local"></label><label class="mut">Cooldown in hours (optional, default 1)<input id="sc" type="number" min="0" max="168" step="0.5" placeholder="1"></label></div>
   <div class="row"><button class="tk" onclick="propose()">📜 Submit for review</button></div></div>
@@ -1447,7 +1273,7 @@ function pgAccount(){
       <div class="row"><button class="g${me.show_activity !== false ? ' sel' : ''}" onclick="setVisible(true)">Visible</button><button class="g${me.show_activity === false ? ' sel' : ''}" onclick="setVisible(false)">Hidden</button></div></div>
     <div class="card"><b>Background pattern</b><p class="mut">The orange autumn theme is the same for everyone. Pick the pattern behind the page.</p>${pick(PATS, 'pattern')}</div>
     <div class="card"><b>Banner and icon</b><p class="mut">Buy them in the <a href="#/shop">Shop</a>, then equip them from your <a href="#/inventory">Inventory</a>.</p></div>
-    <div class="card"><b>Your referral link</b><p class="mut">Earn ${REFERRER_BONUS} tokens for every friend who signs up and confirms their email. They get ${FRIEND_BONUS} too (and you add 20 points to the feast!).</p><input readonly value="${esc(refLink())}" onclick="this.select()"><div class="row"><button onclick="navigator.clipboard.writeText(refLink());toast('Link copied!')">Copy link</button></div></div>
+    <div class="card"><b>Your referral link</b><p class="mut">Earn ${REFERRER_BONUS} tokens for every friend who signs up and confirms their email. They get ${FRIEND_BONUS} too.</p><input readonly value="${esc(refLink())}" onclick="this.select()"><div class="row"><button onclick="navigator.clipboard.writeText(refLink());toast('Link copied!')">Copy link</button></div></div>
     ${me.role === 'user' ? `<div class="card"><b>Have an admin invite code?</b><input id="ic" placeholder="Code"><div class="row"><button onclick="redeem()">Redeem</button></div></div>` : ''}
   </div></div>`;
 }
@@ -1521,9 +1347,8 @@ const setIdea = (id, s) => rpc('set_idea_status', {p_id:id, p_status:s});
 
 // ---------- Streak badge ----------
 const toggleStk = () => { STK_OPEN = !STK_OPEN; render(); };
-const feastFab = () => FE ? `<a class="feast-fab" href="#/feast" title="Thanksgiving Feast: ${Math.floor(feastPct())}% full"><span class="tk">🦃</span><span>${Math.floor(feastPct())}%</span></a>` : '';
 function streakBadge(){
-  if (!STK) return FE ? `<div id="stk">${feastFab()}</div>` : '';
+  if (!STK) return '';
   const n = +STK.streak, t = +STK.today_trades, g = +STK.goal, pct = +STK.bonus_pct;
   const need = Math.max(0, g - t);
   const status = need === 0 ? 'Today\'s goal is done. Your streak is safe.'
@@ -1531,7 +1356,7 @@ function streakBadge(){
   const panel = STK_OPEN ? `<div class="stk-panel"><b>Daily streak</b>
     <p>Streak: <b>${n}</b> day${n === 1 ? '' : 's'}</p><p>Trades today: <b>${t} / ${g}</b></p><p>Cash-out bonus: <b>${pct.toFixed(1)}%</b> of profit</p>
     <p class="mut">${status}</p><p class="mut">+0.1% per streak day, max 10%. Missing a day resets it. Days run midnight to midnight Pacific.</p></div>` : '';
-  return `<div id="stk">${panel}${feastFab()}<button class="stk-btn${n ? '' : ' off'}" onclick="toggleStk()" aria-label="Streak details" title="Daily trading streak">🔥 <b>${n}</b></button></div>`;
+  return `<div id="stk">${panel}<button class="stk-btn${n ? '' : ' off'}" onclick="toggleStk()" aria-label="Streak details" title="Daily trading streak">🔥 <b>${n}</b></button></div>`;
 }
 
 // ---------- shell + router ----------
@@ -1546,18 +1371,18 @@ function render(){
   const pend = PR.filter(p => p.status === 'pending' && !(p.admin_made && p.proposer === me.id)).length;
   const meBn = itemById(me.banner);
   const link = (id, label, badge) => `<a href="#/${id}" class="${id === pg || (id === 'markets' && pg === 'market') || (id === 'leaderboard' && pg === 'user') ? 'on' : ''}">${ico(IC[id])}${label}${badge ? `<span class="chip">${badge}</span>` : ''}</a>`;
-  const pages = {markets: pgMarkets, market: () => pgMarket(+arg), portfolio: pgPortfolio, leaderboard: pgBoard, raffle: pgRaffle, feast: pgFeast, raffle: pgRaffle, favors: pgFavors, user: () => pgUser(decodeURIComponent(arg || '')), shop: pgShop, ideas: pgIdeas, rules: pgRules, suggest: pgSuggest, create: pgCreate, review: pgReview, admin: pgAdmin, account: pgAccount, inventory: pgInventory};
+  const pages = {markets: pgMarkets, market: () => pgMarket(+arg), portfolio: pgPortfolio, leaderboard: pgBoard, user: () => pgUser(decodeURIComponent(arg || '')), shop: pgShop, ideas: pgIdeas, rules: pgRules, suggest: pgSuggest, create: pgCreate, review: pgReview, admin: pgAdmin, account: pgAccount, inventory: pgInventory};
   const ok = {create: staff, review: staff, admin: owner, suggest: !staff};
   const waiting = BLOCKING[pg] && (EXTRAS[pg] || []).some(k => !LOADED[k]);
   const body = !pages[pg] ? '<p>Page not found.</p>' : (pg in ok && !ok[pg]) ? '<p class="mut">You do not have access to this page.</p>' : waiting ? '<p class="mut">Loading...</p>' : pages[pg]();
 
   $('#app').innerHTML = `<div id="shell"><nav><h2>EagleEye Market</h2>
-    ${link('feast', 'Thanksgiving Feast')}${link('raffle', 'Turkey Raffle', myTix() ? myTix() : '')}${link('favors', 'Trade Favors', FE && FE.favor_in ? '1' : '')}${link('markets', 'Markets')}${link('portfolio', 'Portfolio')}${link('leaderboard', 'Leaderboard')}${link('shop', 'Shop')}${link('ideas', 'Idea Box', ideaNew() || '')}${link('rules', 'Rules')}
+    ${link('markets', 'Markets')}${link('portfolio', 'Portfolio')}${link('leaderboard', 'Leaderboard')}${link('shop', 'Shop')}${link('ideas', 'Idea Box', ideaNew() || '')}${link('rules', 'Rules')}
     ${staff ? link('create', 'Create market') + link('review', 'Review', pend || '') : link('suggest', 'Suggest a market')}
     ${owner ? link('admin', 'Admin tools') : ''}
     <div class="navref"><span class="mut">Your referral link</span><input readonly value="${esc(refLink())}" onclick="this.select()" aria-label="Your referral link"><button onclick="navigator.clipboard.writeText(refLink());toast('Link copied!')">Copy link</button></div>
-    <a href="#/account" class="me${pg === 'account' || pg === 'inventory' ? ' on' : ''}${meBn ? ' bn' : ''}"${meBn ? ` style="${esc(bannerStyle(meBn))}"` : ''}>${avatar(me.username, 30)}<span style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis">${esc(me.username)}</b><span class="mut">${(+me.balance).toFixed(0)} tokens · 🎟️ ${myTix()}</span></span></a>
-    </nav><main>${PAGE_STICKERS}<div id="rb">${feastBanner(pg === 'feast')}</div>${body}</main></div><div id="stkw">${streakBadge()}</div>`;
+    <a href="#/account" class="me${pg === 'account' || pg === 'inventory' ? ' on' : ''}${meBn ? ' bn' : ''}"${meBn ? ` style="${esc(bannerStyle(meBn))}"` : ''}>${avatar(me.username, 30)}<span style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis">${esc(me.username)}</b><span class="mut">${(+me.balance).toFixed(0)} tokens</span></span></a>
+    </nav><main>${PAGE_STICKERS}${body}</main></div><div id="stkw">${streakBadge()}</div>`;
 
   for (const k in keep) { const el = document.getElementById(k); if (el) el.value = keep[k]; }
   if (pg === 'admin') { showShopPreview(); showSpecialPreview(); }
@@ -1565,15 +1390,6 @@ function render(){
   if (pg === 'user' && arg && !UPtok[decodeURIComponent(arg)]) fetchUser(decodeURIComponent(arg));
   // the raffle has rolled: show the drawing once, the next time this player loads the site
   if (RAFFLE_PENDING && FE && FE.raffle) { RAFFLE_PENDING = false; showRaffle(FE.raffle, false); }
-  // a Trade Favor someone sent you: one short pop-up the next time you open the site (once per favor), not a permanent banner
-  if (FE && FE.active && FE.favor_in && String(FE.favor_in.id) !== FAV_SHOWN) {
-    let seen = null; try { seen = localStorage.getItem('favSeen'); } catch (e) {}
-    FAV_SHOWN = String(FE.favor_in.id);
-    if (FAV_SHOWN !== seen) {
-      try { localStorage.setItem('favSeen', FAV_SHOWN); } catch (e) {}
-      toast('🧡 ' + FE.favor_in.from + ' sent you a favor! +' + (+FE.favor_in.pct).toFixed(1) + '% on your next profitable cash-out over 200 tokens.');
-    }
-  }
 }
 
 addEventListener('hashchange', () => { UPtok = {}; render(); scrollTo(0, 0); ensureExtras(); });
