@@ -792,6 +792,7 @@ const myTix = () => (FE && FE.mine) ? +FE.mine.tickets || 0 : 0;
 
 // Thanksgiving banner: the community meter plus today's Turkey Market, on every page for the whole feast (and 3 days after)
 function feastBanner(compact){
+  return raffleBanner(); // the event is over: one fixed results banner on every page
   if (!FE) return '';
   const endMs = new Date(FE.ends_at).getTime();
   if (Date.now() > endMs + 3 * 864e5) return '';
@@ -880,7 +881,7 @@ function showRaffle(R, preview){
     if (has && winnerName) {
       pl.classList.add('up', 'win'); q('#rfi').classList.add('flip');
       sub.textContent = 'And the winner is...';
-      res.innerHTML = isMe ? `🎉 <b>That's YOU, ${esc(winnerName)}!</b> You won <b>${fnum(R.prize)}</b> tokens!` : `🎉 <b>${esc(winnerName)}</b> wins <b>${fnum(R.prize)}</b> tokens!<div class="mut" style="color:#fcd9a8;margin-top:4px">Ticket #${R.ticket} of ${fnum(R.tickets_total)} was drawn.</div>`;
+      res.innerHTML = isMe ? `🎉 <b>That's YOU, ${esc(winnerName)}!</b> You won <b>${fnum(R.prize)}</b> tokens!` : `🎉 <b>${esc(winnerName)}</b> wins <b>${fnum(R.prize)}</b> tokens!${R.ticket ? `<div class="mut" style="color:#fcd9a8;margin-top:4px">Ticket #${R.ticket} of ${fnum(R.tickets_total)} was drawn.</div>` : ''}`;
       confetti();
     } else {
       pl.style.display = 'none';
@@ -889,19 +890,52 @@ function showRaffle(R, preview){
     }
     q('#rfx').style.display = '';
   };
-  q('#rfx').onclick = () => { el.innerHTML = ''; if (!preview) { rpc('feast_ack_raffle', {}, null); if (FE) FE.show_raffle = false; } };
+  q('#rfx').onclick = () => { el.innerHTML = ''; if (R.local) { if (!preview) raffleAck(); } else if (!preview) { rpc('feast_ack_raffle', {}, null); if (FE) FE.show_raffle = false; } };
   if (reduce || !has) { reveal(); return; }
   timers.push(setTimeout(() => { if (done) return; q('#rfb').classList.remove('stir'); q('#rfsub').textContent = 'Pulling out a ticket...'; q('#rfp').classList.add('up'); }, 2800));
   timers.push(setTimeout(() => { if (done) return; q('#rfsub').textContent = 'And the winner is...'; q('#rfi').classList.add('flip'); }, 4400));
   timers.push(setTimeout(reveal, 5400));
 }
 // "watch again" after the draw (never re-ack, so it is only a replay)
-const replayRaffle = () => { if (FE && FE.raffle && FE.raffle.winner) showRaffle(FE.raffle, true); };
 // owner-only preview with made-up winners
 function previewRaffle(){
   const names = Object.keys(CO).slice(0, 40), pool = (names.length ? names : [me.username]).map(u => ({username:u, tickets:1 + Math.floor(Math.random() * 5)}));
   showRaffle({winner: pool[Math.floor(Math.random() * pool.length)].username, ticket: 42, tickets_total: 137, prize: FE ? FE.raffle_prize : 1500, pool, winner_is_me: false}, true);
 }
+
+// ---------- Thanksgiving results: fixed banner + the raffle drawing, shown once per account ----------
+const RAFFLE_WINNER = 'Matthew K', RAFFLE_PRIZE = 1500;
+const raffleData = () => {
+  const pool = [...new Set((LB || []).map(r => r && r.username).filter(Boolean))];
+  if (!pool.includes(RAFFLE_WINNER)) pool.push(RAFFLE_WINNER);
+  return {winner: RAFFLE_WINNER, prize: RAFFLE_PRIZE, pool: pool.map(u => ({username: u})), winner_is_me: false, local: true};
+};
+const replayRaffle = () => showRaffle(raffleData(), true);
+const raffleBanner = () => `<div class="feast-bar fb-win"><div class="fb-top"><span class="chip ev">THANKSGIVING RESULTS</span></div>
+  <div class="fb-res" style="margin-top:10px"><div class="fb-w">🎉 <b>Congratulations to ${esc(RAFFLE_WINNER)}</b>, the winner of the Thanksgiving Raffle and ${fnum(RAFFLE_PRIZE)} tokens!</div><div class="fb-c">😞 <b>Oh shucks</b>, you guys didn't complete the community feast in time, so everybody received a 30% cut. Better luck next time!</div></div>
+  <div class="fb-ev"><span class="ev-txt">Thank you for playing!</span><span class="links"><a class="pill" href="javascript:void(0)" onclick="replayRaffle()">🎟️ Watch the raffle again</a></span></div></div>`;
+let RF_FOR = null;
+const rfKey = () => 'ee_raffle_seen_' + (me && me.id ? me.id : 'x');
+async function raffleCheck(){
+  if (!me || RECOVERY || RF_FOR === me.id) return;
+  // wait for the Thanksgiving info so players who already watched the draw are not shown it twice
+  if (!FE && !FEERR) return;
+  RF_FOR = me.id;
+  let seen = !!(FE && FE.raffle && FE.raffle.winner && FE.show_raffle === false);
+  if (!seen) { try { seen = localStorage.getItem(rfKey()) === '1'; } catch (e) {} }
+  if (!seen) {
+    try {
+      const {data: {user}} = await sb.auth.getUser();
+      seen = !!(user && user.user_metadata && user.user_metadata.raffle_seen);
+      if (seen) { try { localStorage.setItem(rfKey(), '1'); } catch (e) {} }
+    } catch (e) {}
+  }
+  if (!seen && me) showRaffle(raffleData(), false);
+}
+const raffleAck = () => {
+  try { localStorage.setItem(rfKey(), '1'); } catch (e) {}
+  try { sb.auth.updateUser({data: {raffle_seen: true}}).catch(() => {}); } catch (e) {}
+};
 
 // ---------- Player profile (opened from the leaderboards) ----------
 const setVisible = on => rpc('set_activity_visibility', {p_show:on}, on ? 'Your portfolio and trades are visible' : 'Your portfolio and trades are hidden');
@@ -1421,7 +1455,7 @@ function render(){
   if (pg === 'market' && staff && !MTok[+arg]) fetchTrades(+arg);
   if (pg === 'user' && arg && !UPtok[decodeURIComponent(arg)]) fetchUser(decodeURIComponent(arg));
   // the raffle has rolled: show the drawing once, the next time this player loads the site
-  if (RAFFLE_PENDING && FE && FE.raffle) { RAFFLE_PENDING = false; showRaffle(FE.raffle, false); }
+  raffleCheck();
 }
 
 addEventListener('hashchange', () => { UPtok = {}; render(); scrollTo(0, 0); ensureExtras(); });
