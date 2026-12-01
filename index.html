@@ -1173,10 +1173,21 @@ const BOOST = {
   santa:  {icon:'🎅', name:"Santa's Discount", desc: p => `pay only ${100 - p}% of your next Secret Santa gift (they still get the full amount)`},
   shield: {icon:'🛡️', name:'Coal Shield', desc: () => 'your team loses nothing on your next cold cash-out'}
 };
+Object.assign(BOOST, {
+  cushion:  {icon:'🧣', name:'Cozy Blanket', desc: p => `get ${Math.min(p, 50)}% of the loss back on your next cold cash-out`},
+  stuffer:  {icon:'🧦', name:'Stocking Stuffer', desc: p => `+${p} bonus tokens on your next profitable cash-out`},
+  snowball: {icon:'⛄', name:'Snowball', desc: p => `+${p}% team points on your next profitable cash-out (up to 100 extra, and they count for you too)`}
+});
+BOOST.profit.tag = p => ' +' + p + '%'; BOOST.profit.opt = p => ' ' + p + '%';
+BOOST.team.tag = p => ' +' + p;         BOOST.team.opt = p => ' ' + p + ' pts';
+BOOST.santa.opt = p => ' ' + p + '%';
+BOOST.cushion.tag = p => ' ' + Math.min(p, 50) + '% back'; BOOST.cushion.opt = p => ' ' + Math.min(p, 50) + '%';
+BOOST.stuffer.tag = p => ' +' + p;      BOOST.stuffer.opt = p => ' +' + p + ' tokens';
+BOOST.snowball.tag = p => ' +' + p + '%'; BOOST.snowball.opt = p => ' +' + p + '%';
 const boostList = () => (XM && XM.boosts) || [];
 const boostCount = k => boostList().filter(b => b.kind === k).reduce((a, b) => a + (+b.count || 0), 0);
 const boostPct = k => { const b = boostList().find(x => x.kind === k); return b ? +b.pct : 0; };
-const boostChips = () => boostList().map(b => { const B = BOOST[b.kind]; if (!B) return ''; return `<span class="bchip" title="${esc(B.desc(b.pct))}">${B.icon} ${B.name}${b.kind === 'profit' ? ' +' + b.pct + '%' : b.kind === 'team' ? ' +' + b.pct : ''}${+b.count > 1 ? ' ×' + b.count : ''}</span>`; }).join('');
+const boostChips = () => boostList().map(b => { const B = BOOST[b.kind]; if (!B) return ''; return `<span class="bchip" title="${esc(B.desc(b.pct))}">${B.icon} ${B.name}${B.tag ? B.tag(b.pct) : ''}${+b.count > 1 ? ' ×' + b.count : ''}</span>`; }).join('');
 const TEAMS = {nice:{name:'Team Nice', emoji:'😇', blurb:'The good list.'}, naughty:{name:'Team Naughty', emoji:'😈', blurb:'The bad list.'}};
 const contestOver = () => !XM || Date.now() >= new Date(XM.contest_ends_at).getTime();
 const eventEnd = () => XM ? new Date(XM.ends_at).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '';
@@ -1226,7 +1237,7 @@ function giftOpen(o){
     const B = BOOST[o.boost_kind];
     inner = `<div class="gbig">Door ${o.day}!</div>${+o.tokens > 0 ? `<div class="gamt">+${fnum(o.tokens)} tokens</div>` : ''}`
       + (o.items || []).map(it => `<div style="margin:8px 0">${itemPrev(it)}<div class="mut">${esc(it.name)} · a new ${it.kind}!</div></div>`).join('')
-      + (B && o.boost_pct ? `<div style="margin:8px 0">${B.icon} <b>${B.name}${o.boost_kind === 'profit' ? ' +' + o.boost_pct + '%' : o.boost_kind === 'team' ? ' +' + o.boost_pct : ''}</b><div class="mut" style="max-width:260px">${B.desc(o.boost_pct)}.</div></div>` : '')
+      + (B && o.boost_pct ? `<div style="margin:8px 0">${B.icon} <b>${B.name}${B.tag ? B.tag(o.boost_pct) : ''}</b><div class="mut" style="max-width:260px">${B.desc(o.boost_pct)}.</div></div>` : '')
       + ((o.items || []).length ? '<div class="mut">Equip your new prize in the Inventory.</div>' : '');
   } else {
     const cap = (XM && XM.rewards && XM.rewards.cap) || 250, mt = XM && XM.me;
@@ -1234,7 +1245,7 @@ function giftOpen(o){
     const team = mt && XM.contest_open ? `<div class="mut" style="margin-top:6px">${TEAMS[mt.team].emoji} ${TEAMS[mt.team].name}: <b>${pts > 0 ? '+' : ''}${pts}</b> points${o.teamBonus ? ` <b>+${o.teamBonus}</b> Team Spirit` : ''}</div>` : '';
     const head = o.kind === 'cash' ? "It's CASH!" : o.kind === 'cold' ? "It's COLD." : 'Break even.';
     const amt = o.kind === 'cash' ? `+${tk1(o.profit)} tokens` : o.kind === 'cold' ? `${tk1(o.profit)} tokens` : 'No gain, no loss';
-    const notes = [o.kind === 'cold' ? 'Brr. Shake it off, there is always another market.' : '', o.shield ? '🛡️ Coal Shield: your team lost nothing!' : '', o.boosted ? `⚡ Golden Boost +${o.boosted}% added` : ''].filter(Boolean);
+    const notes = [o.kind === 'cold' ? 'Brr. Shake it off, there is always another market.' : '', o.shield ? '🛡️ Coal Shield: your team lost nothing!' : '', o.boosted ? `⚡ Golden Boost +${o.boosted}% added` : '', o.stuffed ? `🧦 Stocking Stuffer: +${o.stuffed} tokens` : '', o.cushion ? `🧣 Cozy Blanket: ${Math.min(o.cushion, 50)}% of the loss came back` : '', o.snow ? `⛄ Snowball: +${o.snow}% team points` : ''].filter(Boolean);
     inner = `<div class="gbig">${head}</div><div class="gamt">${amt}</div><div class="mut">You cashed out <b>${tk1(o.pay)}</b> tokens${o.extra >= 1 ? ` + <b>${tk1(o.extra)}</b> bonus` : ''}.</div>${notes.map(t => `<div class="mut">${t}</div>`).join('')}${team}`;
   }
   box.innerHTML = `<div class="gift-ov ${o.kind === 'door' ? 'door' : o.kind}" onclick="closeGift()"><div class="burst">${conf}</div><div class="gift-stage"><div class="gbox"><div class="glid"><i class="gbow"></i></div><div class="gbody"></div></div><div class="gglow"></div><div class="gitem"><div class="gitem-in">${art}</div></div><div class="gcard">${inner}<div style="margin-top:10px"><button class="g" onclick="closeGift()">${o.kind === 'cold' ? 'Ok' : 'Nice!'}</button></div></div></div></div>`;
@@ -1243,6 +1254,7 @@ function giftOpen(o){
 const sell = async (id, side, inv) => {
   const m = markets.find(x => x.id === id);
   const shieldUp = boostCount('shield') > 0, teamUp = boostPct('team'), boostUp = goldenBoost(), inTeam = !!(XM && XM.me && XM.contest_open);
+  const stuffN = boostPct('stuffer'), cushN = boostPct('cushion'), snowN = boostPct('snowball');
   const {error} = await sb.rpc('trade', {p_market:id, p_side:side, p_tokens:0, p_action:'sell'});
   if (error) { toast(error.message); return; }
   let pay = null;
@@ -1251,9 +1263,10 @@ const sell = async (id, side, inv) => {
     if (r.data && r.data[0]) pay = +r.data[0].tokens;
   } catch (e) {}
   const profit = (pay == null ? 0 : pay) - (+inv || 0);
-  const extra = profit > 0 ? (m && isPresent(m) ? profit * .5 : 0) + (boostUp ? profit * boostUp / 100 : 0) : 0;
+  const extra = profit > 0 ? (m && isPresent(m) ? profit * .5 : 0) + (boostUp ? profit * boostUp / 100 : 0) + (profit >= 1 ? stuffN : 0) : (profit < -0.005 ? -profit * Math.min(cushN, 50) / 100 : 0);
   giftOpen({kind: profit > 0.005 ? 'cash' : profit < -0.005 ? 'cold' : 'even', profit, pay: pay == null ? 0 : pay, extra,
-    shield: inTeam && shieldUp && profit < -0.005, teamBonus: inTeam ? teamUp : 0, boosted: profit > 0 ? boostUp : 0});
+    shield: inTeam && shieldUp && profit < -0.005, teamBonus: inTeam ? teamUp : 0, boosted: profit > 0 ? boostUp : 0,
+    snow: inTeam && profit >= 5 ? snowN : 0, stuffed: profit >= 1 ? stuffN : 0, cushion: profit < -0.005 ? cushN : 0});
   bust();
   await load();
 };
@@ -1307,7 +1320,7 @@ function pgTeams(){
       <tr><td>🥶</td><td><b>Cold</b>: every losing cash-out takes its loss off your team's score.</td></tr>
       <tr><td>🛡️</td><td>One cash-out counts for at most <b>${fnum(R.cap)}</b> points either way, so one lucky bet cannot win it.</td></tr>
       <tr><td>🔔</td><td>At the <b>final bell</b> (${contestEnd()}), the <b>winning team's balances go up ${R.win_pct}%</b> and the <b>losing team's balances go down ${R.lose_pct}%</b>. In a tie nothing changes.</td></tr>
-      <tr><td>🎁</td><td>Advent doors can give you power-ups for this: <b>Team Spirit</b> (extra team points), <b>Coal Shield</b> (a cold cash-out costs your team nothing).</td></tr>
+      <tr><td>🎁</td><td>Advent doors can give you power-ups for this: <b>Team Spirit</b> (extra team points), <b>Coal Shield</b> (a cold cash-out costs your team nothing), <b>Snowball</b> (extra points on a profitable cash-out).</td></tr>
     </table></div>`;
 }
 
@@ -1349,7 +1362,7 @@ function pgAdvent(){
   return `<h1>Advent Calendar</h1>
   <div class="card xmas-hero"><b style="font-size:18px">🎄 31 doors, 31 days</b>
     <p style="margin:6px 0 0">${status}</p>
-    <p class="mut" style="margin:6px 0 0">Open one door a day, December 1 to 31 (today's door only, Pacific time, so a missed door stays closed). Behind the doors: <b>tokens</b>, <b>collectible banners and icons</b> you cannot get anywhere else, and <b>power-ups</b>: ⚡ <b>Golden Boosts</b> (a bonus on your next profitable cash-out), 🤝 <b>Team Spirit</b> (extra points for your Naughty vs Nice team), 🛡️ <b>Coal Shields</b> (a cold cash-out costs your team nothing) and 🎅 <b>Santa's Discounts</b> (pay only 75% of your next Secret Santa gift). The <b style="color:var(--acc)">★ doors</b> hide collectibles or big prizes, and Christmas Day (door 25) and New Year's Eve (door 31) are the big ones. <b>Every player's calendar is shuffled</b>, so your doors hide different prizes on different days than your friends' do, but everyone gets the same total.</p></div>
+    <p class="mut" style="margin:6px 0 0">Open one door a day, December 1 to 31 (today's door only, Pacific time, so a missed door stays closed). Behind the doors: <b>tokens</b>, <b>collectible banners and icons</b> you cannot get anywhere else, and <b>power-ups</b>: ⚡ <b>Golden Boosts</b> (a bonus on your next profitable cash-out), 🤝 <b>Team Spirit</b> (extra points for your Naughty vs Nice team), 🛡️ <b>Coal Shields</b> (a cold cash-out costs your team nothing), 🎅 <b>Santa's Discounts</b> (pay only 75% of your next Secret Santa gift), 🧣 <b>Cozy Blankets</b> (get part of a loss back), 🧦 <b>Stocking Stuffers</b> (bonus tokens on a profitable cash-out) and ⛄ <b>Snowballs</b> (extra team points). The <b style="color:var(--acc)">★ doors</b> hide collectibles or big prizes, and Christmas Day (door 25) and New Year's Eve (door 31) are the big ones. <b>Every player's calendar is shuffled</b>, so your doors hide different prizes on different days than your friends' do, but everyone gets the same total.</p></div>
   ${mine}
   <div class="stats" style="grid-template-columns:repeat(4,1fr)"><div class="card"><div class="mut">Doors opened</div><div class="big">${got} / ${list.length}</div></div><div class="card"><div class="mut">Tokens won</div><div class="big">${fnum(earned)}</div></div><div class="card"><div class="mut">Collectibles</div><div class="big">${prizes}</div></div><div class="card"><div class="mut">Power-ups</div><div class="big">${powers}</div></div></div>
   <div class="doors">${doors}</div>`;
@@ -1386,7 +1399,7 @@ function pgSanta(){
   const inn = S.in || [], out = S.out || [];
   const MI = S.my_items || [], iin = S.item_in || [], iout = S.item_out || [], itemLeft = Math.max(0, 3 - (S.item_sent_today || 0));
   const itemOpts = MI.map(x => `<option value="i|${esc(x.id)}">${esc(x.name)} (${x.kind})</option>`).join('')
-    + boostList().filter(b => BOOST[b.kind]).map(b => `<option value="b|${b.kind}|${b.pct}">${BOOST[b.kind].icon} ${BOOST[b.kind].name}${b.kind === 'shield' ? '' : ' ' + b.pct + (b.kind === 'team' ? ' pts' : '%')}${+b.count > 1 ? ' ×' + b.count : ''}</option>`).join('');
+    + boostList().filter(b => BOOST[b.kind]).map(b => `<option value="b|${b.kind}|${b.pct}">${BOOST[b.kind].icon} ${BOOST[b.kind].name}${BOOST[b.kind].opt ? BOOST[b.kind].opt(b.pct) : ''}${+b.count > 1 ? ' ×' + b.count : ''}</option>`).join('');
   const itemForm = !XM.active ? '' : !itemOpts ? '<p class="mut" style="margin:8px 0 0">You do not own any banners, icons or power-ups to give yet. Buy some in the <a href="#/shop">Shop</a> or open Advent doors.</p>' : `
     <div class="row"><label class="mut">Who is your giftee? (username)<input id="xt" maxlength="20" placeholder="username" autocomplete="off"></label></div>
     <div class="row"><label class="mut">What to give<select id="xi">${itemOpts}</select></label></div>
@@ -1475,13 +1488,15 @@ function pgMarkets(){
 // total that lands in your account on cash-out: payout (2x profit on the Market of the Week)
 // + streak bonus + Present Market bonus (+50% of the profit); all on the profit only
 const cashTotal = (m, p) => {
-  const c = cashValue(m, p), prof = Math.max(0, c - (+p.invested)), b = STK ? prof * (+STK.bonus_pct) / 100 : 0;
-  return c + b + (isPresent(m) ? prof * 0.5 : 0) + (goldenBoost() ? prof * goldenBoost() / 100 : 0);
+  const c = cashValue(m, p), prof = Math.max(0, c - (+p.invested)), b = STK ? prof * (+STK.bonus_pct) / 100 : 0, loss = Math.max(0, (+p.invested) - c);
+  return c + b + (isPresent(m) ? prof * 0.5 : 0) + (goldenBoost() ? prof * goldenBoost() / 100 : 0) + (prof >= 1 ? boostPct('stuffer') : 0) + (loss > 0.005 ? loss * Math.min(boostPct('cushion'), 50) / 100 : 0);
 };
 const bonusNote = (m, p) => {
   const bits = [];
   if (isPresent(m)) bits.push('🎁 Present Market +50% profit');
   if (goldenBoost()) bits.push('⚡ Golden Boost +' + goldenBoost() + '%');
+  if (boostPct('stuffer')) bits.push('🧦 Stocking Stuffer +' + boostPct('stuffer') + ' (if profit)');
+  if (boostPct('cushion')) bits.push('🧣 Cozy Blanket ' + Math.min(boostPct('cushion'), 50) + '% back (if loss)');
   return bits.length ? `<br><span class="mut">Includes ${bits.join(' · ')} (on profit)</span>` : '';
 };
 
@@ -1575,7 +1590,7 @@ const pgRules = () => `<h1>Rules</h1><div class="card" style="max-width:760px">
   <h2>Naughty vs Nice</h2><p>The big Christmas contest is a tug of war between <b>Team Nice</b> and <b>Team Naughty</b>, and everyone is put on a team automatically. Players are dealt out down the leaderboard (1st is Nice, 2nd is Naughty, 3rd is Nice, and so on) so the teams are as even as possible, and new players join the smaller team. Every time you <b>cash out</b> a trade, the result moves your team's rope: a profit is <b>CASH</b> and adds points, a loss is <b>COLD</b> and takes points away. One cash-out counts for at most 250 points either way, so a single lucky bet cannot win it. The final bell rings at <b>12:00 AM Pacific on December 31</b>: every player on the <b>winning team gets 10% added to their balance</b>, and every player on the <b>losing team gets 10% taken off</b>. In a tie nothing changes.</p>
   <h2>Cash-out presents</h2><p>Every time you cash out, a present opens. If the trade made money, it's <b>CASH</b>. If it lost money, it's <b>COLD</b>.</p>
   <h2>Present Market</h2><p>At 12:00 AM Pacific every day, one open market becomes the <b>Present Market</b>. It is the same market for everyone, and nobody knows which one until the day begins, when it is highlighted on the Markets page. For that day, your profit when you <b>cash out</b> on it gets a <b>+50% bonus</b>. It never stacks with the Market of the Week.</p>
-  <h2>Advent Calendar</h2><p>From December 1 through December 31 you can open one door a day on the <a href="#/advent">Advent Calendar</a>. Only today's door (Pacific time) opens, so a door you miss stays closed. Every player's calendar is shuffled, so your doors hide different prizes on different days than your friends' do, but everyone gets the same total. Doors can hold tokens, collectible banners and icons you cannot get anywhere else, and power-ups: <b>Golden Boosts</b> (a +20% to +50% bonus on the profit of your next profitable cash-out), <b>Team Spirit</b> (extra points for your team that do not count for you), <b>Coal Shields</b> (your next cold cash-out costs your team nothing) and <b>Santa's Discounts</b> (pay only 75% of your next Secret Santa gift). Christmas Day (door 25) and New Year's Eve (door 31) are the biggest doors.</p>
+  <h2>Advent Calendar</h2><p>From December 1 through December 31 you can open one door a day on the <a href="#/advent">Advent Calendar</a>. Only today's door (Pacific time) opens, so a door you miss stays closed. Every player's calendar is shuffled, so your doors hide different prizes on different days than your friends' do, but everyone gets the same total. Doors can hold tokens, collectible banners and icons you cannot get anywhere else, and power-ups: <b>Golden Boosts</b> (a +20% to +50% bonus on the profit of your next profitable cash-out), <b>Team Spirit</b> (extra points for your team that do not count for you), <b>Coal Shields</b> (your next cold cash-out costs your team nothing), <b>Santa's Discounts</b> (pay only 75% of your next Secret Santa gift), <b>Cozy Blankets</b> (get 25% to 50% of the loss back on your next cold cash-out), <b>Stocking Stuffers</b> (a flat token bonus on your next profitable cash-out) and <b>Snowballs</b> (+50% or +100% extra team points on your next profitable cash-out). More than half of the doors hide a power-up. Christmas Day (door 25) and New Year's Eve (door 31) are the biggest doors.</p>
   <h2>Secret Santa</h2><p>On the <a href="#/santa">Secret Santa</a> page you can send another player a gift of 5 to 1,000 tokens. <b>The gift comes out of your own balance.</b> They see that a Secret Santa sent it, and the names are revealed when the event ends. You can send 3 gifts a day and 5,000 tokens in total. You can also give away banners, icons and power-ups you own (3 a day); they leave your collection and go to theirs.</p>
   <h2>Player profiles</h2><p>Click any player on a leaderboard to see their portfolio and trade history. You can hide yours from other players on your Account page.</p>
   <h2>Daily streaks</h2><p>Make at least 5 trades in a day to build a streak. Buys and cash-outs both count, and days run midnight to midnight Pacific Time. Each streak day adds 0.1% to the profit on your cash-outs, up to 10%. Missing a day resets the bonus to 0%.</p>
@@ -1960,7 +1975,8 @@ function pgAccount(){
 // ---------- Inventory ----------
 // everything you own: bought shop items + earned items you hold right now
 function pgInventory(){
-  const xmasLocked = SHOP.filter(x => isXmasReward(x) && !OWN.includes(x.id));
+  const ADV_RETIRED = ['ic_adv_bell', 'ic_adv_candy', 'ic_adv_reindeer', 'ic_adv_cookie', 'ic_adv_stocking', 'bn_adv_cozy'];
+  const xmasLocked = SHOP.filter(x => isXmasReward(x) && !OWN.includes(x.id) && !ADV_RETIRED.includes(x.id));
   const mine = SHOP.filter(x => OWN.includes(x.id)).concat(SPECIAL.filter(x => SHELD.includes(x.id)));
   const locked = SPECIAL.filter(x => !SHELD.includes(x.id));
   const card = x => {
