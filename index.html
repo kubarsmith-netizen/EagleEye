@@ -87,6 +87,18 @@ main{flex:1;padding:30px 38px;min-width:0}
 .qb-back{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .qb{width:min(380px,100%);background:var(--card);border:var(--bw) solid var(--acc);border-radius:12px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 .qb>b{display:block;font-size:19px}.qb p{margin:12px 0 0}
+.rz-back{z-index:70}
+.rz{width:min(420px,100%);text-align:center;padding:26px 22px 22px;animation:rzpop .35s cubic-bezier(.2,1.4,.4,1) both}
+.rz .rz-ico{font-size:56px;line-height:1}
+.rz h2{margin:10px 0 4px;font-size:27px}
+.rz .rz-q{margin:10px 0 0;font-style:italic;overflow-wrap:anywhere}
+.rz .rz-amt{font-size:40px;font-weight:700;margin:14px 0 2px;font-family:Fraunces,Georgia,serif}
+.rz .rz-n{margin:6px 0 0;font-size:13px;color:var(--mut)}
+.rz .rz-cnt{font-size:12px;color:var(--mut);margin-bottom:6px}
+.rz.win{border-color:var(--yes)}.rz.win h2,.rz.win .rz-amt{color:var(--yes)}
+.rz.loss{border-color:var(--no)}.rz.loss h2,.rz.loss .rz-amt{color:var(--no)}
+.rz button.rz-ok{width:100%;margin-top:18px;padding:12px;font-size:16px}
+@keyframes rzpop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
 .narrow{max-width:540px}
 .big{font-size:23px;font-weight:600}
 .bar{height:8px;border-radius:4px;background:var(--no);overflow:hidden;margin:10px 0}
@@ -1030,9 +1042,10 @@ function resetCaches(){
   for (const k in LOADED) delete LOADED[k];
   STK = null; SBD = []; STK_OPEN = false; UP = {}; UPtok = {}; CO = {}; SHOP = []; OWN = []; STAT = null; HIST = []; IDEAS = [];
   SPECIAL = []; SHELD = []; SHOLD = [];
-  XM = null; GACK = false; PTS = {}; PTSat = {}; IDEAN = 0;
+  XM = null; GACK = false; PTS = {}; PTSat = {}; IDEAN = 0; RA_FOR = null;
 }
 
+let RA_FOR = null, RA_BUSY = false, RA_AT = 0;   // resolution pop-up state
 const MCOLS = 'id,question,status,outcome,money_yes,money_no,promoted_at,boosted_at,closes_at,cooldown_seconds,is_motw,created_at,creator,proposer_id,proposed_by';
 async function load(){
   const {data:{session}} = await sb.auth.getSession();
@@ -1052,6 +1065,7 @@ async function load(){
   if (!prof) { me = null; resetCaches(); return render(); }
   me = prof;
   applyLook();
+  if (RA_FOR !== me.id) { RA_FOR = me.id; setTimeout(checkResolutionAlerts, 700); }   // just logged in / opened the site
   markets = b.data || [];
   P = c.data || [];
   const t0 = Date.now();
@@ -2132,6 +2146,71 @@ async function checkReferralAlerts(){
   }
 }
 setInterval(() => { if (!document.hidden) checkReferralAlerts(); }, 60000);
+
+// ---- market-resolved pop-up: one per market you had money in, shown the next time you open / log in ----
+async function checkResolutionAlerts(){
+  if (!me || RA_BUSY || document.getElementById('rz')) return;
+  RA_BUSY = true; RA_AT = Date.now();
+  try {
+    const {data, error} = await sb.rpc('get_resolution_alerts');
+    if (error || !data || !data.length) return;
+    for (let i = 0; i < data.length; i++) {
+      if (!me) break;
+      await showResolution(data[i], i + 1, data.length);
+    }
+  } catch (e) {
+  } finally { RA_BUSY = false; }
+}
+function showResolution(a, idx, total){
+  return new Promise(resolve => {
+    const net = +a.net, inv = +a.invested, pay = +a.payout;
+    const kind = a.outcome === 'void' ? 'void' : (net > 0 ? 'win' : 'loss');
+    const tok = v => Math.abs(v).toFixed(1);
+    const sideTxt = s => s === 'yes' ? '<b style="color:var(--yes)">YES</b>' : s === 'no' ? '<b style="color:var(--no)">NO</b>' : 'both sides';
+    const outTxt = sideTxt(a.outcome);
+    let ico, title, line, amt, note, btn;
+    if (kind === 'win') {
+      ico = '🎉'; title = 'Congratulations!';
+      line = 'You bet ' + sideTxt(a.side) + ' and the market resolved ' + outTxt + '.';
+      amt = '+' + tok(net) + ' tokens';
+      note = 'Paid out ' + tok(pay) + ' tokens on your ' + tok(inv) + '-token bet.';
+      btn = 'Collect tokens';
+    } else if (kind === 'loss') {
+      ico = '😔'; title = 'Not this time';
+      line = a.side === 'both' ? 'The market resolved ' + outTxt + '.' : 'You bet ' + sideTxt(a.side) + ' but the market resolved ' + outTxt + '.';
+      amt = '−' + tok(net) + ' tokens';
+      note = 'Your ' + tok(inv) + '-token bet did not pay out.';
+      btn = 'Accept defeat';
+    } else {
+      ico = '↩️'; title = 'Market cancelled';
+      line = 'This market was cancelled, so your bet was refunded.';
+      amt = tok(inv) + ' tokens back';
+      note = 'Nothing won, nothing lost.';
+      btn = 'Got it';
+    }
+    const d = document.createElement('div');
+    d.id = 'rz'; d.className = 'qb-back rz-back';
+    d.innerHTML = `<div class="qb rz ${kind}" role="dialog" aria-modal="true" aria-labelledby="rzt">
+      ${total > 1 ? `<div class="rz-cnt">${idx} of ${total}</div>` : ''}
+      <div class="rz-ico">${ico}</div>
+      <h2 id="rzt">${title}</h2>
+      <div>${line}</div>
+      <div class="rz-q">${esc(a.question)}</div>
+      <div class="rz-amt">${amt}</div>
+      <div class="rz-n">${note}</div>
+      <button class="rz-ok" id="rzok">${btn}</button></div>`;
+    document.body.appendChild(d);
+    const ok = $('#rzok');
+    ok.focus();
+    ok.addEventListener('click', () => {
+      d.remove();
+      Promise.resolve(sb.rpc('ack_resolution_alerts', {p_ids: [a.id]})).catch(() => {});
+      resolve();
+    });
+  });
+}
+// coming back to a tab that has been open for a while also counts as "next time you log in"
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me && Date.now() - RA_AT > 120000) checkResolutionAlerts(); });
 
 load().then(checkReferralAlerts);
 // ---- password reset: expired / already-used link message ----
