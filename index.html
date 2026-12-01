@@ -392,7 +392,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--hot4,#ef
 const SUPABASE_URL = 'https://qwkmyncxomibcpmlguxj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_mwgMhSwlsfRnOtu3h8-hUA_F7xjnxAV';
 const ALLOWED_DOMAINS = ['headroyce.org'];
-const EMAIL_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyiwCkswE2G6ysWlMHbxt-5aUa0__wnvFp6pS4RXuI4dM76gWIvcRO-EoW9Tp-pz7ktwQ/exec';  // paste your Google Apps Script web-app URL here (ends in /exec); see eagleeye_email.gs
+const _SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyiwCkswE2G6ysWlMHbxt-5aUa0__wnvFp6pS4RXuI4dM76gWIvcRO-EoW9Tp-pz7ktwQ/exec';  // paste your Google Apps Script web-app URL here (ends in /exec); see eagleeye_.gs
 const REFERRER_BONUS = 700, FRIEND_BONUS = 100; // keep equal to v_ref_bonus / v_new_bonus in the award_referral SQL function
 
 // ---- password reset: flags + auth listener ----
@@ -926,18 +926,18 @@ function chart(id){
 // ---------- auth ----------
 function authView(){
   $('#app').innerHTML = `<div style="max-width:400px;margin:12vh auto;padding:16px;position:relative;z-index:1"><div class="card"><h1>EagleEye Market</h1>
-  <p class="mut">🎄 Happy Holidays! Please sign up with your Head-Royce email</p>
-  <input id="u" placeholder="Username (sign up only, 3-20 letters/numbers)" maxlength="20"><input id="e" type="email" placeholder="Email"><input id="p" type="password" placeholder="Password" minlength="8">
-  <div class="row" style="align-items:center"><button class="tk" onclick="auth(true)">🎄 Log in</button><button class="g" onclick="auth(false)">Sign up</button><a href="#" onclick="forgotPassword();return false" style="margin-left:auto;font-size:13px;text-decoration:underline;cursor:pointer;white-space:nowrap">Forgot Password?</a></div></div></div>`;
+  <p class="mut">🎄 Happy Holidays! Please sign up with your Head-Royce </p>
+  <input id="u" placeholder="Username (sign up only, 3-20 letters/numbers)" maxlength="20"><input id="e" type="" placeholder=""><input id="p" type="password" placeholder="Password" minlength="8">
+  <div class="row" style="align-items:center"><button class="tk" onclick="auth(true)">🎄 Log in</button><button class="g" id="signupBtn" onclick="auth(false)">Sign up</button><a href="#" onclick="forgotPassword();return false" style="margin-left:auto;font-size:13px;text-decoration:underline;cursor:pointer;white-space:nowrap">Forgot Password?</a></div></div></div>`;
 }
 
 // ---------- password reset ----------
 async function forgotPassword(){
-  const email = $('#e').value.trim();
-  if (!email) return toast('Type your email in the Email box first, then tap Forgot password.');
-  const r = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+  const  = $('#e').value.trim();
+  if (!) return toast('Type your  in the  box first, then tap Forgot password.');
+  const r = await sb.auth.resetPasswordFor(, {redirectTo: location.origin + location.pathname});
   if (r.error) return toast(r.error.message);
-  toast('If that email has an account, a password reset link is on its way. Check your inbox.');
+  toast('If that  has an account, a password reset link is on its way. Check your inbox.');
 }
 
 function resetView(){
@@ -964,17 +964,132 @@ async function cancelReset(){
   history.replaceState(null, '', location.pathname + location.search);
   authView();
 }
-async function auth(login){
-  const email = $('#e').value.trim(), password = $('#p').value, username = $('#u').value.trim();
-  if (!login) {
-    if (ALLOWED_DOMAINS.length && !ALLOWED_DOMAINS.includes(email.split('@').pop().toLowerCase())) return toast('Please use your ' + ALLOWED_DOMAINS.join(' or ') + ' email.');
-    if (!/^[A-Za-z0-9_.-]{3,20}$/.test(username)) return toast('Username: 3-20 letters, numbers, dot, dash or underscore.');
-    if (password.length < 8) return toast('Use a password of at least 8 characters.');
+// Signup button cooldown
+let SIGNUP_COOLDOWN_UNTIL = 0;
+let SIGNUP_IN_PROGRESS = false;
+let SIGNUP_COOLDOWN_INTERVAL = null;
+
+function updateSignupButton() {
+  const btn = $('#signupBtn');
+  if (!btn) return;
+
+  const remaining = Math.max(
+    0,
+    Math.ceil((SIGNUP_COOLDOWN_UNTIL - Date.now()) / 1000)
+  );
+
+  if (remaining > 0) {
+    btn.disabled = true;
+    btn.textContent = `Please wait ${remaining}s`;
+  } else if (SIGNUP_IN_PROGRESS) {
+    btn.disabled = true;
+    btn.textContent = 'Signing up...';
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Sign up';
   }
-  const r = login ? await sb.auth.signInWithPassword({email, password}) : await sb.auth.signUp({email, password, options:{data:{username, referred_by:savedRef()}}});
-  if (r.error) return toast(r.error.message);
-  if (!r.data.session) return toast('Check your email to confirm, then log in.');
-  load();
+
+  if (remaining === 0 && SIGNUP_COOLDOWN_INTERVAL) {
+    clearInterval(SIGNUP_COOLDOWN_INTERVAL);
+    SIGNUP_COOLDOWN_INTERVAL = null;
+  }
+}
+
+function startSignupCooldown() {
+  // Starts at the button click, not when the email is sent.
+  SIGNUP_COOLDOWN_UNTIL = Date.now() + 15000;
+
+  if (SIGNUP_COOLDOWN_INTERVAL) {
+    clearInterval(SIGNUP_COOLDOWN_INTERVAL);
+  }
+
+  updateSignupButton();
+
+  SIGNUP_COOLDOWN_INTERVAL = setInterval(
+    updateSignupButton,
+    250
+  );
+}
+async function auth(login) {
+  // Prevent duplicate signup requests.
+  if (!login) {
+    if (
+      SIGNUP_IN_PROGRESS ||
+      Date.now() < SIGNUP_COOLDOWN_UNTIL
+    ) return;
+
+    // Start cooldown immediately upon clicking.
+    SIGNUP_IN_PROGRESS = true;
+    startSignupCooldown();
+  }
+
+  try {
+    const email = $('#e').value.trim();
+    const password = $('#p').value;
+    const username = $('#u').value.trim();
+
+    if (!login) {
+      if (
+        ALLOWED_DOMAINS.length &&
+        !ALLOWED_DOMAINS.includes(email.split('@').pop().toLowerCase())
+      ) {
+        toast(
+          'Please use your ' +
+          ALLOWED_DOMAINS.join(' or ') +
+          ' email.'
+        );
+        return;
+      }
+
+      if (!/^[A-Za-z0-9_.-]{3,20}$/.test(username)) {
+        toast(
+          'Username: 3-20 letters, numbers, dot, dash or underscore.'
+        );
+        return;
+      }
+
+      if (password.length < 8) {
+        toast('Use a password of at least 8 characters.');
+        return;
+      }
+
+      // Immediate feedback while Supabase processes signup.
+      toast('Creating your account...');
+    }
+
+    const r = login
+      ? await sb.auth.signInWithPassword({ email, password })
+      : await sb.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              username,
+              referred_by: savedRef()
+            }
+          }
+        });
+
+    if (r.error) {
+      toast(r.error.message);
+      return;
+    }
+
+    if (!r.data.session) {
+      toast('Check your email to confirm, then log in.');
+      return;
+    }
+
+    load();
+
+  } catch (err) {
+    toast(err.message || 'Something went wrong. Please try again.');
+  } finally {
+    if (!login) {
+      SIGNUP_IN_PROGRESS = false;
+      updateSignupButton();
+    }
+  }
 }
 
 // ---------- data ----------
