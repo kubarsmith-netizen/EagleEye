@@ -928,7 +928,8 @@ function authView(){
   $('#app').innerHTML = `<div style="max-width:400px;margin:12vh auto;padding:16px;position:relative;z-index:1"><div class="card"><h1>EagleEye Market</h1>
   <p class="mut">🎄 Happy Holidays! Please sign up with your Head-Royce email</p>
   <input id="u" placeholder="Username (sign up only, 3-20 letters/numbers)" maxlength="20"><input id="e" type="email" placeholder="Email"><input id="p" type="password" placeholder="Password" minlength="8">
-  <div class="row" style="align-items:center"><button class="tk" onclick="auth(true)">🎄 Log in</button><button class="g" onclick="auth(false)">Sign up</button><a href="#" onclick="forgotPassword();return false" style="margin-left:auto;font-size:13px;text-decoration:underline;cursor:pointer;white-space:nowrap">Forgot Password?</a></div></div></div>`;
+  <div class="row" style="align-items:center"><button class="tk" onclick="auth(true)">🎄 Log in</button><button class="g" id="su" onclick="auth(false)">Sign up</button><a href="#" onclick="forgotPassword();return false" style="margin-left:auto;font-size:13px;text-decoration:underline;cursor:pointer;white-space:nowrap">Forgot Password?</a></div></div></div>`;
+  if (SU_UNTIL > Date.now()) { suTick(); if (!SU_TIMER) SU_TIMER = setInterval(suTick, 250); }
 }
 
 // ---------- password reset ----------
@@ -964,16 +965,53 @@ async function cancelReset(){
   history.replaceState(null, '', location.pathname + location.search);
   authView();
 }
+// Sign-up button: 15-second countdown (the only cooldown) + pop-ups
+let SU_UNTIL = 0, SU_TIMER = null;
+function suTick(){
+  const b = $('#su'), left = Math.ceil((SU_UNTIL - Date.now()) / 1000);
+  if (left <= 0) {
+    clearInterval(SU_TIMER); SU_TIMER = null;
+    if (b) { b.disabled = false; b.textContent = 'Sign up'; }
+    return;
+  }
+  if (b) { b.disabled = true; b.textContent = 'Sign up (' + left + 's)'; }
+}
+function suStart(){
+  SU_UNTIL = Date.now() + 15000;
+  clearInterval(SU_TIMER);
+  suTick();
+  SU_TIMER = setInterval(suTick, 250);
+}
+function authPop(icon, title, msg, withOk){
+  const old = $('#authpop'); if (old) old.remove();
+  const d = document.createElement('div');
+  d.id = 'authpop'; d.className = 'qb-back';
+  d.innerHTML = `<div class="qb" role="dialog" aria-modal="true" style="text-align:center"><div style="font-size:40px">${icon}</div><b style="margin-top:6px">${title}</b><p>${msg}</p>${withOk ? '<button id="authpopok" style="margin-top:16px;width:100%">OK</button>' : ''}</div>`;
+  document.body.appendChild(d);
+  if (withOk) { const ok = d.querySelector('#authpopok'); ok.onclick = () => d.remove(); ok.focus(); }
+  return d;
+}
+const authPopClose = () => { const d = $('#authpop'); if (d) d.remove(); };
 async function auth(login){
   const email = $('#e').value.trim(), password = $('#p').value, username = $('#u').value.trim();
   if (!login) {
+    if (SU_UNTIL > Date.now()) return;
     if (ALLOWED_DOMAINS.length && !ALLOWED_DOMAINS.includes(email.split('@').pop().toLowerCase())) return toast('Please use your ' + ALLOWED_DOMAINS.join(' or ') + ' email.');
     if (!/^[A-Za-z0-9_.-]{3,20}$/.test(username)) return toast('Username: 3-20 letters, numbers, dot, dash or underscore.');
     if (password.length < 8) return toast('Use a password of at least 8 characters.');
+    suStart();
+    authPop('⏳', 'Creating account…', 'Hang tight, this only takes a moment.', false);
   }
-  const r = login ? await sb.auth.signInWithPassword({email, password}) : await sb.auth.signUp({email, password, options:{data:{username, referred_by:savedRef()}}});
+  let r;
+  try {
+    r = login ? await sb.auth.signInWithPassword({email, password}) : await sb.auth.signUp({email, password, options:{data:{username, referred_by:savedRef()}}});
+  } catch (e) {
+    authPopClose();
+    return toast((e && e.message) || 'Something went wrong. Please try again.');
+  }
+  if (!login) authPopClose();
   if (r.error) return toast(r.error.message);
-  if (!r.data.session) return toast('Check your email to confirm, then log in.');
+  if (!r.data.session) return login ? toast('Check your email to confirm, then log in.') : authPop('📧', 'Check your email', 'Check your email to confirm, then log in.', true);
   load();
 }
 
