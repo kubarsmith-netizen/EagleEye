@@ -1279,7 +1279,7 @@ function giftOpen(o){
       + ((o.items || []).length ? '<div class="mut">Equip your new prize in the Inventory.</div>' : '');
   } else {
     const cap = (XM && XM.rewards && XM.rewards.cap) || 250, mt = XM && XM.me;
-    const pts = o.shield ? 0 : Math.max(-cap, Math.min(cap, Math.round(o.profit)));
+    const pts = o.teamPts != null && !isNaN(o.teamPts) ? o.teamPts : (o.shield ? 0 : Math.max(-cap, Math.min(cap, Math.round(o.profit))));
     const team = mt && XM.contest_open ? `<div class="mut" style="margin-top:6px">${TEAMS[mt.team].emoji} ${TEAMS[mt.team].name}: <b>${pts > 0 ? '+' : ''}${pts}</b> points${o.teamBonus ? ` <b>+${o.teamBonus}</b> Team Spirit` : ''}</div>` : '';
     const head = o.kind === 'cash' ? "It's CASH!" : o.kind === 'cold' ? "It's COLD." : 'Break even.';
     const amt = o.kind === 'cash' ? `+${tk1(o.profit)} tokens` : o.kind === 'cold' ? `${tk1(o.profit)} tokens` : 'No gain, no loss';
@@ -1290,21 +1290,19 @@ function giftOpen(o){
   clearTimeout(GIFT_T); GIFT_T = setTimeout(closeGift, 14000);
 }
 const sell = async (id, side, inv) => {
-  const m = markets.find(x => x.id === id);
-  const shieldUp = boostCount('shield') > 0, teamUp = boostPct('team'), boostUp = goldenBoost(), inTeam = !!(XM && XM.me && XM.contest_open);
-  const stuffN = boostPct('stuffer'), cushN = boostPct('cushion'), snowN = boostPct('snowball');
-  const {error} = await sb.rpc('trade', {p_market:id, p_side:side, p_tokens:0, p_action:'sell'});
+  const stuffN = boostPct('stuffer'), cushN = boostPct('cushion'), boostUp = goldenBoost();
+  const {data, error} = await sb.rpc('trade', {p_market:id, p_side:side, p_tokens:0, p_action:'sell'});
   if (error) { toast(error.message); return; }
-  let pay = null;
-  try {
-    const r = await sb.from('trade_log').select('tokens').eq('market_id', id).eq('user_id', me.id).eq('kind', 'sell').order('id', {ascending:false}).limit(1);
-    if (r.data && r.data[0]) pay = +r.data[0].tokens;
-  } catch (e) {}
-  const profit = (pay == null ? 0 : pay) - (+inv || 0);
-  const extra = profit > 0 ? (m && isPresent(m) ? profit * .5 : 0) + (boostUp ? profit * boostUp / 100 : 0) + (profit >= 1 ? stuffN : 0) : (profit < -0.005 ? -profit * Math.min(cushN, 50) / 100 : 0);
-  giftOpen({kind: profit > 0.005 ? 'cash' : profit < -0.005 ? 'cold' : 'even', profit, pay: pay == null ? 0 : pay, extra,
-    shield: inTeam && shieldUp && profit < -0.005, teamBonus: inTeam ? teamUp : 0, boosted: profit > 0 ? boostUp : 0,
-    snow: inTeam && profit >= 5 ? snowN : 0, stuffed: profit >= 1 ? stuffN : 0, cushion: profit < -0.005 ? cushN : 0});
+  // trade() hands back the real result of the cash-out (payout, profit, bonus, team points)
+  const r = data || {}, t = r.team || {};
+  const pay = +r.pay || 0;
+  const profit = r.profit != null ? +r.profit : pay - (+inv || 0);
+  const extra = Math.max(0, +r.bonus || 0);
+  const inTeam = !!t.in_contest;
+  giftOpen({kind: profit > 0.005 ? 'cash' : profit < -0.005 ? 'cold' : 'even', profit, pay, extra,
+    shield: inTeam && !!t.shield, teamPts: inTeam ? +t.pts : null, teamBonus: inTeam ? (+t.team_bonus || 0) : 0,
+    boosted: profit > 0 ? boostUp : 0, snow: inTeam && +t.snow > 0 ? (+t.snow_pct || 0) : 0,
+    stuffed: profit >= 1 ? stuffN : 0, cushion: profit < -0.005 ? cushN : 0});
   bust();
   await load();
 };
