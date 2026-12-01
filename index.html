@@ -87,18 +87,49 @@ main{flex:1;padding:30px 38px;min-width:0}
 .qb-back{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .qb{width:min(380px,100%);background:var(--card);border:var(--bw) solid var(--acc);border-radius:12px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 .qb>b{display:block;font-size:19px}.qb p{margin:12px 0 0}
-.rz-back{z-index:70}
-.rz{width:min(420px,100%);text-align:center;padding:26px 22px 22px;animation:rzpop .35s cubic-bezier(.2,1.4,.4,1) both}
-.rz .rz-ico{font-size:56px;line-height:1}
+.rz-back{z-index:70;animation:rzbgin .25s both}
+.rz-back.win{background:radial-gradient(circle at 50% 42%,rgba(245,197,66,.24),rgba(0,0,0,.72) 70%)}
+.rz-back.loss{background:radial-gradient(circle at 50% 42%,rgba(130,10,25,.38),rgba(0,0,0,.84) 72%)}
+.rz{position:relative;width:min(420px,100%);text-align:center;padding:26px 22px 22px;animation:rzpop .45s cubic-bezier(.2,1.5,.4,1) both}
+.rz.win{animation:rzpop .45s cubic-bezier(.2,1.5,.4,1) both,rzglow 1.8s .5s ease-in-out infinite}
+.rz.loss{animation:rzpop .4s cubic-bezier(.2,1.2,.4,1) both,rzshake .55s .35s}
+.rz .rz-ico{display:inline-block;font-size:58px;line-height:1}
+.rz.win .rz-ico{animation:rzbounce .9s .3s cubic-bezier(.3,1.6,.5,1) both}
+.rz.loss .rz-ico{animation:rzsink 1s .3s ease-out both}
+.rz.void .rz-ico{animation:rzspin .8s .3s ease-out both}
 .rz h2{margin:10px 0 4px;font-size:27px}
 .rz .rz-q{margin:10px 0 0;font-style:italic;overflow-wrap:anywhere}
-.rz .rz-amt{font-size:40px;font-weight:700;margin:14px 0 2px;font-family:Fraunces,Georgia,serif}
+.rz .rz-amt{font-size:40px;font-weight:700;margin:14px 0 2px;font-family:Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+.rz.win .rz-amt{animation:rzpulse 1.8s 1.4s ease-in-out infinite}
 .rz .rz-n{margin:6px 0 0;font-size:13px;color:var(--mut)}
 .rz .rz-cnt{font-size:12px;color:var(--mut);margin-bottom:6px}
 .rz.win{border-color:var(--yes)}.rz.win h2,.rz.win .rz-amt{color:var(--yes)}
 .rz.loss{border-color:var(--no)}.rz.loss h2,.rz.loss .rz-amt{color:var(--no)}
 .rz button.rz-ok{width:100%;margin-top:18px;padding:12px;font-size:16px}
-@keyframes rzpop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.rz-fx{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.rz-fx i{position:absolute;display:block;font-style:normal;will-change:transform}
+.rz-back.out{animation:rzbgout .3s .05s both}
+.rz-back.out .rz.win{animation:rzout-win .3s ease-in both}
+.rz-back.out .rz.loss{animation:rzout-loss .3s ease-in both}
+.rz-back.out .rz.void{animation:rzout-void .3s ease-in both}
+.rz-back.out .rz-fx{opacity:0;transition:opacity .2s}
+@keyframes rzbgin{from{opacity:0}to{opacity:1}}
+@keyframes rzbgout{to{opacity:0}}
+@keyframes rzpop{from{transform:scale(.6) translateY(26px);opacity:0}to{transform:none;opacity:1}}
+@keyframes rzshake{0%,100%{transform:none}15%{transform:translateX(-10px)}30%{transform:translateX(9px)}45%{transform:translateX(-7px)}60%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+@keyframes rzglow{0%,100%{box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 0 0 transparent}50%{box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 40px 8px color-mix(in srgb,var(--yes) 45%,transparent)}}
+@keyframes rzbounce{0%{transform:scale(0) rotate(-30deg)}60%{transform:scale(1.35) rotate(10deg)}100%{transform:none}}
+@keyframes rzsink{0%{transform:translateY(-16px) scale(1.25);opacity:0}60%{transform:translateY(7px)}100%{transform:none;opacity:1}}
+@keyframes rzspin{from{transform:rotate(-360deg) scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes rzpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@keyframes rzout-win{to{transform:translateY(-56px) scale(1.06);opacity:0}}
+@keyframes rzout-loss{to{transform:translateY(64px) scale(.9) rotate(2deg);opacity:0}}
+@keyframes rzout-void{to{transform:scale(.9);opacity:0}}
+@keyframes rzburst{0%{transform:translate(0,0) rotate(0)}30%{transform:translate(var(--bx),var(--by)) rotate(calc(var(--r)*.4));animation-timing-function:cubic-bezier(.4,0,1,1)}100%{transform:translate(calc(var(--bx)*1.2),105vh) rotate(var(--r))}}
+@keyframes rzfall{from{transform:translate(0,-12vh) rotate(0)}to{transform:translate(var(--dx),108vh) rotate(var(--r))}}
+@keyframes rzrain{from{transform:translateY(-12vh) skewX(-8deg)}to{transform:translateY(108vh) skewX(-8deg)}}
+@keyframes rzfloat{0%{transform:translateY(0) scale(.8) rotate(0);opacity:0}15%{opacity:1}100%{transform:translateY(-170px) scale(1.1) rotate(var(--r));opacity:0}}
+@media (prefers-reduced-motion:reduce){.rz-fx{display:none}.rz-back,.rz,.rz *{animation:none!important}}
 .narrow{max-width:540px}
 .big{font-size:23px;font-weight:600}
 .bar{height:8px;border-radius:4px;background:var(--no);overflow:hidden;margin:10px 0}
@@ -2172,51 +2203,91 @@ async function checkResolutionAlerts(){
   } catch (e) {
   } finally { RA_BUSY = false; }
 }
+const rzR = (lo, hi) => lo + Math.random() * (hi - lo);
+function rzFxHtml(kind){
+  let h = '';
+  if (kind === 'win') {              // confetti: one burst out of the card, then a shower from the top
+    const C = ['#f5c542', '#5fe39a', '#ff7b7b', '#60a5fa', '#c084fc', '#ffffff', '#fb923c'];
+    for (let i = 0; i < 44; i++) {
+      const ang = rzR(0, 6.283), dist = rzR(110, 330);
+      h += `<i style="left:50%;top:44%;width:${rzR(6, 11).toFixed(0)}px;height:${rzR(9, 16).toFixed(0)}px;background:${C[i % C.length]};border-radius:${i % 3 ? '2px' : '50%'};--bx:${(Math.cos(ang) * dist).toFixed(0)}px;--by:${(Math.sin(ang) * dist - 90).toFixed(0)}px;--r:${rzR(-900, 900).toFixed(0)}deg;animation:rzburst ${rzR(2.2, 3.4).toFixed(2)}s cubic-bezier(.1,.8,.3,1) both"></i>`;
+    }
+    for (let i = 0; i < 56; i++) {
+      h += `<i style="left:${rzR(0, 100).toFixed(1)}%;top:0;width:${rzR(6, 10).toFixed(0)}px;height:${rzR(9, 15).toFixed(0)}px;background:${C[(i + 3) % C.length]};border-radius:${i % 4 ? '2px' : '50%'};--dx:${rzR(-80, 80).toFixed(0)}px;--r:${rzR(-720, 720).toFixed(0)}deg;animation:rzfall ${rzR(2.6, 5).toFixed(2)}s ${rzR(0, 1.6).toFixed(2)}s linear both"></i>`;
+    }
+  } else if (kind === 'loss') {      // rain, with the tokens floating away
+    for (let i = 0; i < 60; i++) {
+      h += `<i style="left:${rzR(0, 100).toFixed(1)}%;top:0;width:2px;height:${rzR(14, 28).toFixed(0)}px;background:linear-gradient(transparent,rgba(200,210,255,.55));animation:rzrain ${rzR(.7, 1.3).toFixed(2)}s ${rzR(0, 1.3).toFixed(2)}s linear infinite"></i>`;
+    }
+    for (let i = 0; i < 7; i++) {
+      h += `<i style="left:${rzR(22, 78).toFixed(0)}%;top:52%;font-size:${rzR(22, 34).toFixed(0)}px;opacity:0;--r:${rzR(-40, 40).toFixed(0)}deg;animation:rzfloat ${rzR(2.6, 3.6).toFixed(2)}s ${rzR(0, 3).toFixed(2)}s ease-out infinite">💸</i>`;
+    }
+  }
+  return h ? `<div class="rz-fx">${h}</div>` : '';
+}
+function rzCount(el, target, fmt, still){
+  if (still) { el.textContent = fmt(target); return; }
+  el.textContent = fmt(0);
+  setTimeout(() => {
+    const t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / 900);
+      el.textContent = fmt(target * (1 - Math.pow(1 - p, 3)));
+      if (p < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, 380);
+}
 function showResolution(a, idx, total){
   return new Promise(resolve => {
     const net = +a.net, inv = +a.invested, pay = +a.payout;
     const kind = a.outcome === 'void' ? 'void' : (net > 0 ? 'win' : 'loss');
+    const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tok = v => Math.abs(v).toFixed(1);
     const sideTxt = s => s === 'yes' ? '<b style="color:var(--yes)">YES</b>' : s === 'no' ? '<b style="color:var(--no)">NO</b>' : 'both sides';
     const outTxt = sideTxt(a.outcome);
-    let ico, title, line, amt, note, btn;
+    let ico, title, line, target, fmt, note, btn;
     if (kind === 'win') {
       ico = '🎉'; title = 'Congratulations!';
       line = 'You bet ' + sideTxt(a.side) + ' and the market resolved ' + outTxt + '.';
-      amt = '+' + tok(net) + ' tokens';
+      target = Math.abs(net); fmt = v => '+' + v.toFixed(1) + ' tokens';
       note = 'Paid out ' + tok(pay) + ' tokens on your ' + tok(inv) + '-token bet.';
       btn = 'Collect tokens';
     } else if (kind === 'loss') {
       ico = '😔'; title = 'Not this time';
       line = a.side === 'both' ? 'The market resolved ' + outTxt + '.' : 'You bet ' + sideTxt(a.side) + ' but the market resolved ' + outTxt + '.';
-      amt = '−' + tok(net) + ' tokens';
+      target = Math.abs(net); fmt = v => '−' + v.toFixed(1) + ' tokens';
       note = 'Your ' + tok(inv) + '-token bet did not pay out.';
       btn = 'Accept defeat';
     } else {
       ico = '↩️'; title = 'Market cancelled';
       line = 'This market was cancelled, so your bet was refunded.';
-      amt = tok(inv) + ' tokens back';
+      target = inv; fmt = v => v.toFixed(1) + ' tokens back';
       note = 'Nothing won, nothing lost.';
       btn = 'Got it';
     }
     const d = document.createElement('div');
-    d.id = 'rz'; d.className = 'qb-back rz-back';
-    d.innerHTML = `<div class="qb rz ${kind}" role="dialog" aria-modal="true" aria-labelledby="rzt">
+    d.id = 'rz'; d.className = 'qb-back rz-back ' + kind;
+    d.innerHTML = (still ? '' : rzFxHtml(kind)) + `<div class="qb rz ${kind}" role="dialog" aria-modal="true" aria-labelledby="rzt">
       ${total > 1 ? `<div class="rz-cnt">${idx} of ${total}</div>` : ''}
       <div class="rz-ico">${ico}</div>
       <h2 id="rzt">${title}</h2>
       <div>${line}</div>
       <div class="rz-q">${esc(a.question)}</div>
-      <div class="rz-amt">${amt}</div>
+      <div class="rz-amt" id="rzamt"></div>
       <div class="rz-n">${note}</div>
       <button class="rz-ok" id="rzok">${btn}</button></div>`;
     document.body.appendChild(d);
+    rzCount($('#rzamt'), target, fmt, still);
     const ok = $('#rzok');
     ok.focus();
+    let closing = false;
     ok.addEventListener('click', () => {
-      d.remove();
+      if (closing) return;
+      closing = true; ok.disabled = true;
       if (!a.preview) Promise.resolve(sb.rpc('ack_resolution_alerts', {p_ids: [a.id]})).catch(() => {});
-      resolve();
+      d.classList.add('out');                               // animate out, then show the next one (if any)
+      setTimeout(() => { d.remove(); resolve(); }, still ? 0 : 330);
     });
   });
 }
