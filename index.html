@@ -1230,8 +1230,8 @@ const TEAMS = {nice:{name:'Team Nice', emoji:'😇', blurb:'The good list.'}, na
 const contestOver = () => !XM || Date.now() >= new Date(XM.contest_ends_at).getTime();
 const eventEnd = () => XM ? new Date(XM.ends_at).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '';
 const contestEnd = () => XM ? new Date(XM.contest_ends_at).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '';
-// the tug of war: the knot slides toward the team that is ahead (Nice pulls left, Naughty pulls right)
-const ropePos = () => 50 - 42 * Math.tanh(((+XM.nice.points) - (+XM.naughty.points)) / 500);
+// the tug of war: the bar shows who is ahead (green = Nice, purple = Naughty); the knot slides toward the leader's side, so a team that is behind or negative loses ground
+const ropePos = () => 50 + 42 * Math.tanh(((+XM.nice.points) - (+XM.naughty.points)) / 500);
 const tug = () => {
   const p = ropePos().toFixed(1);
   return `<div class="tug" role="img" aria-label="Team Nice ${fnum(XM.nice.points)} points, Team Naughty ${fnum(XM.naughty.points)} points"><div class="tug-bar" style="background:linear-gradient(90deg,#16a34a ${p}%,#7c3aed ${p}%)"><span class="tug-knot" style="left:${p}%">🎁</span></div></div>`;
