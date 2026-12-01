@@ -1349,7 +1349,7 @@ function pgAdvent(){
   return `<h1>Advent Calendar</h1>
   <div class="card xmas-hero"><b style="font-size:18px">🎄 31 doors, 31 days</b>
     <p style="margin:6px 0 0">${status}</p>
-    <p class="mut" style="margin:6px 0 0">Open one door a day, December 1 to 31 (today's door only, Pacific time, so a missed door stays closed). Behind the doors: <b>tokens</b>, <b>collectible banners and icons</b> you cannot get anywhere else, and <b>power-ups</b>: ⚡ <b>Golden Boosts</b> (a bonus on your next profitable cash-out), 🤝 <b>Team Spirit</b> (extra points for your Naughty vs Nice team), 🛡️ <b>Coal Shields</b> (a cold cash-out costs your team nothing) and 🎅 <b>Santa's Discounts</b> (pay only 75% of your next Secret Santa gift). The <b style="color:var(--acc)">★ doors</b> hide collectibles or big prizes, and Christmas Day (door 25) and New Year's Eve (door 31) are the big ones.</p></div>
+    <p class="mut" style="margin:6px 0 0">Open one door a day, December 1 to 31 (today's door only, Pacific time, so a missed door stays closed). Behind the doors: <b>tokens</b>, <b>collectible banners and icons</b> you cannot get anywhere else, and <b>power-ups</b>: ⚡ <b>Golden Boosts</b> (a bonus on your next profitable cash-out), 🤝 <b>Team Spirit</b> (extra points for your Naughty vs Nice team), 🛡️ <b>Coal Shields</b> (a cold cash-out costs your team nothing) and 🎅 <b>Santa's Discounts</b> (pay only 75% of your next Secret Santa gift). The <b style="color:var(--acc)">★ doors</b> hide collectibles or big prizes, and Christmas Day (door 25) and New Year's Eve (door 31) are the big ones. <b>Every player's calendar is shuffled</b>, so your doors hide different prizes on different days than your friends' do, but everyone gets the same total.</p></div>
   ${mine}
   <div class="stats" style="grid-template-columns:repeat(4,1fr)"><div class="card"><div class="mut">Doors opened</div><div class="big">${got} / ${list.length}</div></div><div class="card"><div class="mut">Tokens won</div><div class="big">${fnum(earned)}</div></div><div class="card"><div class="mut">Collectibles</div><div class="big">${prizes}</div></div><div class="card"><div class="mut">Power-ups</div><div class="big">${powers}</div></div></div>
   <div class="doors">${doors}</div>`;
@@ -1367,11 +1367,34 @@ const sendGift = async () => {
   if (!confirm(`Secretly give ${to} ${fnum(amt)} tokens?\n\nIt comes out of YOUR balance: ${cost < amt ? `you pay only ${fnum(cost)} tokens thanks to Santa's Discount` : `${fnum(cost)} tokens`} (you have ${fnum(me.balance)}), and they will not know it was you until the event ends.`)) return;
   await rpc('xmas_send_gift', {p_to:to, p_amount:amt, p_note:note || null}, '🎁 Gift sent!');
 };
+const sendItem = async () => {
+  const to = $('#xt').value.trim(), v = $('#xi').value, note = $('#xnn').value.trim();
+  if (!to) return toast('Type the username of the player.');
+  if (!v) return toast('Pick something to give.');
+  const [k, a, b] = v.split('|');
+  const label = $('#xi').selectedOptions[0].textContent.trim();
+  if (!confirm(`Secretly give ${to} ${label}?\n\nIt leaves YOUR collection and goes to theirs, and they will not know it was you until the event ends.`)) return;
+  if (k === 'i') await rpc('xmas_send_item', {p_to:to, p_item:a, p_note:note || null}, '🎁 Gift sent!');
+  else await rpc('xmas_send_boost', {p_to:to, p_kind:a, p_pct:+b, p_note:note || null}, '🎁 Gift sent!');
+};
+const giftThing = g => g.item ? `<span style="display:inline-flex;align-items:center;gap:6px">${itemPrev(g.item)} ${esc(g.item.name)}</span>`
+  : (g.boost && BOOST[g.boost.kind]) ? `${BOOST[g.boost.kind].icon} <b>${BOOST[g.boost.kind].name}</b>` : '';
 const fmtAt = t => new Date(t).toLocaleString([], {dateStyle:'medium', timeStyle:'short'});
 function pgSanta(){
   if (!XM) return notSetUp('Secret Santa');
   const S = XM.santa || {}, left = Math.max(0, (S.limit || 3) - (S.sent_today || 0)), room = Math.max(0, (S.cap || 5000) - (+S.given || 0)), disc = +S.discount || 0;
   const inn = S.in || [], out = S.out || [];
+  const MI = S.my_items || [], iin = S.item_in || [], iout = S.item_out || [], itemLeft = Math.max(0, 3 - (S.item_sent_today || 0));
+  const itemOpts = MI.map(x => `<option value="i|${esc(x.id)}">${esc(x.name)} (${x.kind})</option>`).join('')
+    + boostList().filter(b => BOOST[b.kind]).map(b => `<option value="b|${b.kind}|${b.pct}">${BOOST[b.kind].icon} ${BOOST[b.kind].name}${b.kind === 'shield' ? '' : ' ' + b.pct + (b.kind === 'team' ? ' pts' : '%')}${+b.count > 1 ? ' ×' + b.count : ''}</option>`).join('');
+  const itemForm = !XM.active ? '' : !itemOpts ? '<p class="mut" style="margin:8px 0 0">You do not own any banners, icons or power-ups to give yet. Buy some in the <a href="#/shop">Shop</a> or open Advent doors.</p>' : `
+    <div class="row"><label class="mut">Who is your giftee? (username)<input id="xt" maxlength="20" placeholder="username" autocomplete="off"></label></div>
+    <div class="row"><label class="mut">What to give<select id="xi">${itemOpts}</select></label></div>
+    <div class="row"><label class="mut">Secret note (optional)<input id="xnn" maxlength="60" placeholder="Happy holidays!"></label></div>
+    <p class="mut" style="margin:6px 0">🎁 It leaves your collection and goes to theirs. If you are wearing it, it comes off. They cannot be given something they already own.</p>
+    <div class="row"><button class="tk" ${itemLeft > 0 ? '' : 'disabled'} onclick="sendItem()">🎁 Wrap and send</button><span class="mut">${itemLeft} of 3 item gifts left today</span></div>`;
+  const itemRec = iin.length ? `<table><tr><th>When</th><th>From</th><th>Gift</th><th>Note</th></tr>${iin.map(g => `<tr><td>${fmtAt(g.at)}${g.unseen ? ' <span class="chip">NEW</span>' : ''}</td><td>${g.from ? nm(g.from) : '🎅 A Secret Santa'}</td><td>${giftThing(g)}</td><td>${g.note ? esc(g.note) : ''}</td></tr>`).join('')}</table>` : '';
+  const itemSent = iout.length ? `<table><tr><th>When</th><th>To</th><th>Gift</th></tr>${iout.map(g => `<tr><td>${fmtAt(g.at)}</td><td>${nm(g.to)}</td><td>${giftThing(g)}</td></tr>`).join('')}</table>` : '';
   const can = XM.active && left > 0 && room >= (S.min || 5);
   const maxAmt = Math.max(S.min || 5, Math.min(S.max || 1000, room, Math.floor(+me.balance / (disc ? (100 - disc) / 100 : 1))));
   const v0 = Math.min(25, maxAmt), presets = [25, 100, 250, 500, 1000].filter(v => v < maxAmt);
@@ -1388,10 +1411,11 @@ function pgSanta(){
   const sent = out.length ? `<table><tr><th>When</th><th>To</th><th>Gift</th></tr>${out.map(g => `<tr><td>${fmtAt(g.at)}</td><td>${nm(g.to)}</td><td>${fnum(g.amount)}</td></tr>`).join('')}</table>` : '<p class="mut">You have not sent any gifts yet.</p>';
   return `<h1>Secret Santa</h1>
   <div class="card xmas-hero"><b style="font-size:18px">🎅 Give a gift, stay secret</b>
-    <p style="margin:6px 0 0" class="mut">Send another player ${fnum(S.min || 5)} to ${fnum(S.max || 1000)} tokens. <b>The gift comes out of your own balance</b> and lands in theirs right away. They only see that a Secret Santa sent it, and the <b>names are revealed when the event ends${S.reveal ? '' : ' (' + eventEnd() + ')'}</b>. You can send ${S.limit || 3} gifts a day and ${fnum(S.cap || 5000)} tokens in total.</p></div>
+    <p style="margin:6px 0 0" class="mut">Send another player ${fnum(S.min || 5)} to ${fnum(S.max || 1000)} tokens. <b>The gift comes out of your own balance</b> and lands in theirs right away. They only see that a Secret Santa sent it, and the <b>names are revealed when the event ends${S.reveal ? '' : ' (' + eventEnd() + ')'}</b>. You can send ${S.limit || 3} gifts a day and ${fnum(S.cap || 5000)} tokens in total. You can also give away <b>banners, icons and power-ups</b> you own (3 a day).</p></div>
   <div class="two"><div><div class="card"><b>Send a gift</b>${form}</div>
-    <div class="card"><b>Gifts you sent</b>${sent}</div></div>
-  <div><div class="card"><b>Gifts you received</b>${rec}</div></div></div>`;
+    <div class="card"><b>Give a banner, icon or power-up</b>${itemForm}</div>
+    <div class="card"><b>Gifts you sent</b>${sent}${itemSent ? '<p class="mut" style="margin:10px 0 4px">Banners, icons and power-ups</p>' + itemSent : ''}</div></div>
+  <div><div class="card"><b>Gifts you received</b>${rec}${itemRec ? '<p class="mut" style="margin:10px 0 4px">Banners, icons and power-ups</p>' + itemRec : ''}</div></div></div>`;
 }
 
 // ---------- Player profile (opened from the leaderboards) ----------
@@ -1551,8 +1575,8 @@ const pgRules = () => `<h1>Rules</h1><div class="card" style="max-width:760px">
   <h2>Naughty vs Nice</h2><p>The big Christmas contest is a tug of war between <b>Team Nice</b> and <b>Team Naughty</b>, and everyone is put on a team automatically. Players are dealt out down the leaderboard (1st is Nice, 2nd is Naughty, 3rd is Nice, and so on) so the teams are as even as possible, and new players join the smaller team. Every time you <b>cash out</b> a trade, the result moves your team's rope: a profit is <b>CASH</b> and adds points, a loss is <b>COLD</b> and takes points away. One cash-out counts for at most 250 points either way, so a single lucky bet cannot win it. The final bell rings at <b>12:00 AM Pacific on December 31</b>: every player on the <b>winning team gets 10% added to their balance</b>, and every player on the <b>losing team gets 10% taken off</b>. In a tie nothing changes.</p>
   <h2>Cash-out presents</h2><p>Every time you cash out, a present opens. If the trade made money, it's <b>CASH</b>. If it lost money, it's <b>COLD</b>.</p>
   <h2>Present Market</h2><p>At 12:00 AM Pacific every day, one open market becomes the <b>Present Market</b>. It is the same market for everyone, and nobody knows which one until the day begins, when it is highlighted on the Markets page. For that day, your profit when you <b>cash out</b> on it gets a <b>+50% bonus</b>. It never stacks with the Market of the Week.</p>
-  <h2>Advent Calendar</h2><p>From December 1 through December 31 you can open one door a day on the <a href="#/advent">Advent Calendar</a>. Only today's door (Pacific time) opens, so a door you miss stays closed. Doors can hold tokens, collectible banners and icons you cannot get anywhere else, and power-ups: <b>Golden Boosts</b> (a +20% to +50% bonus on the profit of your next profitable cash-out), <b>Team Spirit</b> (extra points for your team that do not count for you), <b>Coal Shields</b> (your next cold cash-out costs your team nothing) and <b>Santa's Discounts</b> (pay only 75% of your next Secret Santa gift). Christmas Day (door 25) and New Year's Eve (door 31) are the biggest doors.</p>
-  <h2>Secret Santa</h2><p>On the <a href="#/santa">Secret Santa</a> page you can send another player a gift of 5 to 1,000 tokens. <b>The gift comes out of your own balance.</b> They see that a Secret Santa sent it, and the names are revealed when the event ends. You can send 3 gifts a day and 5,000 tokens in total.</p>
+  <h2>Advent Calendar</h2><p>From December 1 through December 31 you can open one door a day on the <a href="#/advent">Advent Calendar</a>. Only today's door (Pacific time) opens, so a door you miss stays closed. Every player's calendar is shuffled, so your doors hide different prizes on different days than your friends' do, but everyone gets the same total. Doors can hold tokens, collectible banners and icons you cannot get anywhere else, and power-ups: <b>Golden Boosts</b> (a +20% to +50% bonus on the profit of your next profitable cash-out), <b>Team Spirit</b> (extra points for your team that do not count for you), <b>Coal Shields</b> (your next cold cash-out costs your team nothing) and <b>Santa's Discounts</b> (pay only 75% of your next Secret Santa gift). Christmas Day (door 25) and New Year's Eve (door 31) are the biggest doors.</p>
+  <h2>Secret Santa</h2><p>On the <a href="#/santa">Secret Santa</a> page you can send another player a gift of 5 to 1,000 tokens. <b>The gift comes out of your own balance.</b> They see that a Secret Santa sent it, and the names are revealed when the event ends. You can send 3 gifts a day and 5,000 tokens in total. You can also give away banners, icons and power-ups you own (3 a day); they leave your collection and go to theirs.</p>
   <h2>Player profiles</h2><p>Click any player on a leaderboard to see their portfolio and trade history. You can hide yours from other players on your Account page.</p>
   <h2>Daily streaks</h2><p>Make at least 5 trades in a day to build a streak. Buys and cash-outs both count, and days run midnight to midnight Pacific Time. Each streak day adds 0.1% to the profit on your cash-outs, up to 10%. Missing a day resets the bonus to 0%.</p>
   <h2>Usernames and profiles</h2><p>Keep usernames and profile choices appropriate. Names that imitate staff are not allowed.</p>
@@ -2046,7 +2070,7 @@ function render(){
   if (pg === 'market' && (!PTSat[+arg] || Date.now() - PTSat[+arg] > 60e3)) fetchPts(+arg);
   if (pg === 'user' && arg && !UPtok[decodeURIComponent(arg)]) fetchUser(decodeURIComponent(arg));
   // opening the Secret Santa page marks your gifts as seen, so the banner goes away on the next refresh
-  if (pg === 'santa' && giftsUnseen() > 0 && !GACK) { GACK = true; sb.rpc('xmas_ack_gifts').then(() => { GACK = false; AT.xm = 0; setTimeout(() => ensureExtras(), 8000); }); }
+  if (pg === 'santa' && giftsUnseen() > 0 && !GACK) { GACK = true; Promise.all([sb.rpc('xmas_ack_gifts'), sb.rpc('xmas_ack_item_gifts')]).then(() => { GACK = false; AT.xm = 0; setTimeout(() => ensureExtras(), 8000); }); }
 }
 
 addEventListener('hashchange', () => { UPtok = {}; render(); scrollTo(0, 0); ensureExtras(); });
