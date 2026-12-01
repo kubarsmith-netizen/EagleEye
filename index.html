@@ -1552,7 +1552,7 @@ const pgAdmin = () => `<h1>Admin tools</h1><div class="grid"><div class="card"><
   <div class="card"><b>Promote by username</b><input id="pu" placeholder="Username"><div class="row"><button onclick="setRole($('#pu').value,'admin')">Make admin</button></div></div>
   <div class="card"><b>Reset a profile picture</b><input id="ra" placeholder="Username"><div class="row"><button onclick="rpc('reset_avatar',{p_username:$('#ra').value},'Picture reset')">Reset</button></div></div>
   <div class="card"><b>Current admins</b><table>${STAFF.filter(s => s.role === 'admin').map(s => `<tr><td>${nm(s.username)}</td><td><button class="g" data-u="${esc(s.username)}" onclick="setRole(this.dataset.u,'user')">Remove</button></td></tr>`).join('') || '<tr><td class="mut">None yet</td></tr>'}</table></div>
-  ${xmasAdminCard()}${emailAdminCard()}${prizeAdminCard()}${shopUploadCard()}${specialAdminCard()}</div>`;
+  ${resultPreviewCard()}${xmasAdminCard()}${emailAdminCard()}${prizeAdminCard()}${shopUploadCard()}${specialAdminCard()}</div>`;
 
 const xmasAdminCard = () => XM ? `<div class="card" style="grid-column:1/-1"><b>🎄 Naughty vs Nice</b><p class="mut">😇 Nice ${fnum(XM.nice.points)} points (${fnum(XM.nice.members)} players) vs 😈 Naughty ${fnum(XM.naughty.points)} points (${fnum(XM.naughty.members)} players). Final bell: ${contestEnd()}${XM.rolled ? ' · <b>already paid out</b>' : ''}. At the bell the winning team's balances go up ${XM.rewards.win_pct}% and the losing team's go down ${XM.rewards.lose_pct}%. The whole Christmas event ends with the season: ${eventEnd()}.</p></div>` : '';
 // ---------- Christmas prizes (owner): edit the banners and icons that the Christmas events give out ----------
@@ -2150,14 +2150,25 @@ setInterval(() => { if (!document.hidden) checkReferralAlerts(); }, 60000);
 // ---- market-resolved pop-up: one per market you had money in, shown the next time you open / log in ----
 async function checkResolutionAlerts(){
   if (!me || RA_BUSY || document.getElementById('rz')) return;
+  // Free check first, no network: a pop-up can only exist for a market that is closed and that you hold a position in.
+  // This device remembers which of those it has already handled, so it only asks the server when something is new.
+  const key = 'ra_' + me.id;
+  let done = [];
+  try { done = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+  const closed = new Set(markets.filter(m => m.status !== 'open').map(m => m.id));
+  const ids = [...new Set(P.filter(p => closed.has(p.market_id)).map(p => p.market_id))];
+  if (ids.every(id => done.includes(id))) return;
   RA_BUSY = true; RA_AT = Date.now();
   try {
     const {data, error} = await sb.rpc('get_resolution_alerts');
-    if (error || !data || !data.length) return;
-    for (let i = 0; i < data.length; i++) {
-      if (!me) break;
-      await showResolution(data[i], i + 1, data.length);
+    if (error) return;
+    const list = data || [];
+    for (let i = 0; i < list.length; i++) {
+      if (!me) return;
+      await showResolution(list[i], i + 1, list.length);
     }
+    if (!me || list.length >= 25) return;      // 25 is the most the server sends at once, so ask again next time for the rest
+    try { localStorage.setItem(key, JSON.stringify([...new Set([...done, ...ids, ...list.map(x => x.market_id)])])); } catch (e) {}
   } catch (e) {
   } finally { RA_BUSY = false; }
 }
@@ -2204,11 +2215,19 @@ function showResolution(a, idx, total){
     ok.focus();
     ok.addEventListener('click', () => {
       d.remove();
-      Promise.resolve(sb.rpc('ack_resolution_alerts', {p_ids: [a.id]})).catch(() => {});
+      if (!a.preview) Promise.resolve(sb.rpc('ack_resolution_alerts', {p_ids: [a.id]})).catch(() => {});
       resolve();
     });
   });
 }
+// owner preview: shows the pop-up with made-up numbers, nothing is read from or written to the database
+function previewResolution(kind){
+  if (document.getElementById('rz')) return;
+  const A = {win: {outcome:'yes', side:'yes', invested:100, payout:182.4}, loss: {outcome:'yes', side:'no', invested:100, payout:0}, void: {outcome:'void', side:'yes', invested:100, payout:100}}[kind];
+  if (!A) return;
+  showResolution({...A, id:0, question:'Will the Eagles win the homecoming game?', net:A.payout - A.invested, preview:true}, 1, 1);
+}
+const resultPreviewCard = () => me && me.role !== 'user' ? `<div class="card"><b>Result pop-up preview</b><p class="mut">See what players get when a market they bet on resolves. Made-up numbers, nothing is saved.</p><div class="row"><button onclick="previewResolution('win')">Win</button><button class="g" onclick="previewResolution('loss')">Loss</button><button class="g" onclick="previewResolution('void')">Cancelled</button></div></div>` : '';
 // coming back to a tab that has been open for a while also counts as "next time you log in"
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me && Date.now() - RA_AT > 120000) checkResolutionAlerts(); });
 
