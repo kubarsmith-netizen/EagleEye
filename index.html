@@ -886,32 +886,89 @@ async function rpc(fn, args, ok){
   await load();
   return data;
 }
-async function trackEagleEyeVisit() {
-  try {
-    let visitorId = localStorage.getItem('eagleeye_visitor_id');
 
-    if (!visitorId) {
-      visitorId = crypto.randomUUID();
-      localStorage.setItem('eagleeye_visitor_id', visitorId);
+// ==========================================
+// EAGLEEYE VISITOR + SESSION TRACKING
+// ==========================================
+
+const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
+
+function getEagleEyeVisitorId() {
+    let id = localStorage.getItem('eagleeye_visitor_id');
+
+    if (!id) {
+        id = crypto.randomUUID();
+        localStorage.setItem('eagleeye_visitor_id', id);
     }
 
-    const { error } = await sb
-      .from('site_visits')
-      .insert({
-        visitor_id: visitorId,
-        page: location.hash || '/'
-      });
-
-    if (error) console.error('Visit tracking error:', error);
-  } catch (error) {
-    console.error('Visit tracking error:', error);
-  }
+    return id;
 }
 
-trackEagleEyeVisit();
+function getEagleEyeSessionId() {
+    let sessionId = localStorage.getItem('eagleeye_session_id');
+    let lastActive = Number(
+        localStorage.getItem('eagleeye_session_last_active') || 0
+    );
 
+    if (
+        !sessionId ||
+        !lastActive ||
+        Date.now() - lastActive > SESSION_TIMEOUT
+    ) {
+        sessionId = crypto.randomUUID();
+        localStorage.setItem('eagleeye_session_id', sessionId);
+    }
+
+    localStorage.setItem(
+        'eagleeye_session_last_active',
+        String(Date.now())
+    );
+
+    return sessionId;
+}
+
+async function trackEagleEyeVisit() {
+    try {
+        const visitorId = getEagleEyeVisitorId();
+        const sessionId = getEagleEyeSessionId();
+
+        const { error } = await sb
+            .from('site_visits')
+            .insert({
+                visitor_id: visitorId,
+                session_id: sessionId,
+                page: location.hash || '/'
+            });
+
+        if (error) {
+            console.error('[EagleEye] Visit tracking failed:', error);
+        } else {
+            console.log('[EagleEye] Visit recorded:', sessionId);
+        }
+    } catch (error) {
+        console.error('[EagleEye] Tracking exception:', error);
+    }
+}
+
+// Refresh session activity when the user interacts with the site
+let lastSessionActivityWrite = 0;
+
+function recordEagleEyeActivity() {
+    if (Date.now() - lastSessionActivityWrite < 60000) return;
+
+    lastSessionActivityWrite = Date.now();
+    getEagleEyeSessionId();
+}
+
+['click', 'keydown', 'scroll', 'touchstart'].forEach(event => {
+    window.addEventListener(event, recordEagleEyeActivity, {
+        passive: true
+    });
+});
+
+// Record page visits
+trackEagleEyeVisit();
 window.addEventListener('hashchange', trackEagleEyeVisit);
-     
 
 // ---------- Pricing: money-share market ----------
 const py = m => +m.money_yes / (+m.money_yes + +m.money_no);
