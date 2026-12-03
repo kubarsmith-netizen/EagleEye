@@ -886,32 +886,6 @@ async function rpc(fn, args, ok){
   await load();
   return data;
 }
-async function trackEagleEyeVisit() {
-  try {
-    let visitorId = localStorage.getItem('eagleeye_visitor_id');
-
-    if (!visitorId) {
-      visitorId = crypto.randomUUID();
-      localStorage.setItem('eagleeye_visitor_id', visitorId);
-    }
-
-    const { error } = await sb
-      .from('site_visits')
-      .insert({
-        visitor_id: visitorId,
-        page: location.hash || '/'
-      });
-
-    if (error) console.error('Visit tracking error:', error);
-  } catch (error) {
-    console.error('Visit tracking error:', error);
-  }
-}
-
-trackEagleEyeVisit();
-
-window.addEventListener('hashchange', trackEagleEyeVisit);
-     
 
 // ---------- Pricing: money-share market ----------
 const py = m => +m.money_yes / (+m.money_yes + +m.money_no);
