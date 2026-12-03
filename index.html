@@ -879,13 +879,27 @@ const toast = m => {
   setTimeout(() => t.style.display = 'none', 3500);
 };
 
-async function rpc(fn, args, ok){
-  const {data, error} = await sb.rpc(fn, args);
-  if (error) toast(/schema cache/i.test(error.message) ? 'The latest SQL update has not been applied to this Supabase project yet.' : error.message); else if (ok) toast(ok);
-  bust(COSM.has(fn));
-  await load();
-  return data;
+
+async function rpc(fn, args) {
+    // Attach session ID only to actual trades
+    const callArgs = fn === 'trade'
+        ? {
+            ...args,
+            p_session_id: getEagleEyeSessionId()
+        }
+        : args;
+
+    const { data, error } = await sb.rpc(fn, callArgs);
+
+    if (error) toast(error.message);
+
+    for (const k in AT) AT[k] = 0;
+
+    await load();
+
+    return data;
 }
+
 
 // ==========================================
 // EAGLEEYE VISITOR + SESSION TRACKING
