@@ -422,7 +422,7 @@ let SPECIAL = [], SHELD = [], SHOLD = [], SPFILE = null, SPFILE_URL = '';
 // Christmas events (Naughty vs Nice, Advent Calendar, Secret Santa, Present Market)
 let XM = null, XMERR = '', GACK = false;
 // season champion banner + season reset info (champion_on, champion, last_reset_at)
-let CHAMP = null, CHAMP_W = 0;
+let CHAMP = null, CHAMP_W = 0, CHAMP_PREV = null;   // CHAMP_PREV = owner-only preview, never saved
 const TRADING = new Set();   // markets where a quick bet was just placed: hides the quick-trade buttons right away, before the server answers
 let lastRender = 0;
 let LBX = true, LBSORT = 'tokens_desc';
@@ -2212,8 +2212,9 @@ function streakBadge(){
 // ---------- Season champion banner ----------
 // a cloth banner hung from two strings; it sags in an arc across the full width, with the text bent along it
 function champBanner(){
-  if (!CHAMP || !CHAMP.champion_on || !CHAMP.champion) return '';
-  const W = Math.max(300, document.documentElement.clientWidth || innerWidth || 1000), name = String(CHAMP.champion);
+  const C = CHAMP_PREV || CHAMP;
+  if (!C || !C.champion_on || !C.champion) return '';
+  const W = Math.max(300, document.documentElement.clientWidth || innerWidth || 1000), name = String(C.champion);
   CHAMP_W = W;
   const f1 = Math.round(Math.min(66, Math.max(24, W * 0.08)));      // size of "Congratulations"
   const t = Math.round(f1 * 2.15);                                    // thickness of the cloth
@@ -2244,7 +2245,7 @@ function champBanner(){
 }
 addEventListener('resize', () => {
   const el = $('#champ');
-  if (!el || !CHAMP || !CHAMP.champion_on) return;
+  if (!el || !(CHAMP_PREV || CHAMP) || !(CHAMP_PREV || CHAMP).champion_on) return;
   if (Math.abs((document.documentElement.clientWidth || 0) - CHAMP_W) < 24) return;
   el.innerHTML = champBanner();
 });
@@ -2422,7 +2423,8 @@ const champAdminCard = () => {
     <p class="mut">Gives the champion the <b>Season Champion banner and icon</b> and shows the big hanging "Congratulations" banner at the top of every page for everyone.${on ? '' : ' It is off right now.'}</p>
     ${on ? `<p style="margin:6px 0">Showing for ${nm(CHAMP.champion)}</p>` : ''}
     <label class="mut">Champion<input id="chn" maxlength="20" placeholder="${first ? esc(first) + ' (#1 in the final standings)' : 'Username'}"></label>
-    <div class="row"><button onclick="crownChamp()">${on ? 'Change champion' : 'Crown champion'}</button>${on ? '<button class="g" onclick="uncrownChamp()">Remove banner</button>' : ''}</div>
+    <div class="row"><button onclick="crownChamp()">${on ? 'Change champion' : 'Crown champion'}</button>${on ? '<button class="g" onclick="uncrownChamp()">Remove banner</button>' : ''}<button class="g" onclick="previewChamp()">Preview</button><button class="g" onclick="stopPreview()">Stop preview</button></div>
+    <p class="mut" style="margin:6px 0 0">Preview shows the banner on your screen only, with the name in the box (or the #1 player). Nothing is saved and nobody else sees it.</p>
     <p class="mut" style="margin-bottom:0">Leave the box empty to crown the #1 player from the final standings. To use your own art, add a banner or icon under "Special banners and icons" and pick "The season champion".</p></div>`;
 };
 async function crownChamp(){
@@ -2430,6 +2432,14 @@ async function crownChamp(){
   const r = await rpc('set_champion', {p_username: n || null, p_on: true});
   if (r) toast('Crowned ' + r + '!');
 }
+function previewChamp(){
+  const n = ($('#chn') || {}).value && $('#chn').value.trim();
+  CHAMP_PREV = {champion_on: true, champion: n || (FINAL.length ? FINAL[0].username : me.username)};
+  const el = $('#champ'); if (el) el.innerHTML = champBanner();
+  scrollTo({top: 0, behavior: 'smooth'});
+  toast('Preview is on (only you can see it). Press "Stop preview" to hide it.');
+}
+function stopPreview(){ CHAMP_PREV = null; const el = $('#champ'); if (el) el.innerHTML = champBanner(); }
 const uncrownChamp = () => confirm('Remove the champion banner for everyone?') && rpc('set_champion', {p_username: null, p_on: false});
 const redeem = () => rpc('redeem_invite', {p_code:$('#ic').value});
 
