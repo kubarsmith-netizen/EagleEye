@@ -2219,8 +2219,8 @@ function champBanner(){
   const x1 = Math.round(W * (W < 640 ? 0.06 : 0.2)), x2 = W - x1, mid = W / 2, span = x2 - x1;   // narrower cloth = more string
   const f1 = Math.round(Math.min(54, Math.max(22, span * 0.07)));    // size of "Congratulations"
   const t = Math.round(f1 * 2.15);                                    // thickness of the cloth
-  const sag = Math.round(Math.min(150, Math.max(44, span * 0.12)));    // how far it droops in the middle
-  const top = Math.round(Math.min(200, Math.max(80, W * 0.13)));      // length of the strings
+  const sag = Math.round(Math.min(70, Math.max(28, span * 0.06)));    // how far it droops in the middle
+  const top = Math.round(Math.min(50, Math.max(24, W * 0.035)));      // length of the strings
   const y0 = top + t / 2, H = Math.round(y0 + sag + t / 2 + 16), notch = Math.round(t * 0.32);
   const q = dy => `M${x1} ${y0 + dy} Q${mid} ${y0 + dy + 2 * sag} ${x2} ${y0 + dy}`;
   const cloth = `M${x1} ${y0 - t / 2} Q${mid} ${y0 - t / 2 + 2 * sag} ${x2} ${y0 - t / 2} L${x2 - notch} ${y0} L${x2} ${y0 + t / 2} Q${mid} ${y0 + t / 2 + 2 * sag} ${x1} ${y0 + t / 2} L${x1 + notch} ${y0} Z`;
