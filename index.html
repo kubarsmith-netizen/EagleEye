@@ -366,7 +366,7 @@ nav a.on{box-shadow:inset 3px 0 0 var(--hot,#dc2626)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--hot4,#ef4444)}
 #rim canvas{display:block}
 /* season champion banner: hangs from two strings and sags across the whole top of the site */
-#champ{position:relative;z-index:2;line-height:0;overflow:hidden}
+#champ{position:fixed;top:0;left:0;width:100%;height:0;z-index:45;line-height:0;overflow:visible;pointer-events:none}
 #champ:empty{display:none}
 #champ svg{display:block;max-width:100%;filter:drop-shadow(0 7px 7px rgba(0,0,0,.45))}
 .champ-sway{transform-box:view-box;transform-origin:50% 0;animation:champsway 7s ease-in-out infinite}
@@ -2216,11 +2216,12 @@ function champBanner(){
   if (!C || !C.champion_on || !C.champion) return '';
   const W = Math.max(300, document.documentElement.clientWidth || innerWidth || 1000), name = String(C.champion);
   CHAMP_W = W;
-  const f1 = Math.round(Math.min(66, Math.max(24, W * 0.08)));      // size of "Congratulations"
+  const x1 = Math.round(W * (W < 640 ? 0.06 : 0.2)), x2 = W - x1, mid = W / 2, span = x2 - x1;   // narrower cloth = more string
+  const f1 = Math.round(Math.min(54, Math.max(22, span * 0.07)));    // size of "Congratulations"
   const t = Math.round(f1 * 2.15);                                    // thickness of the cloth
-  const sag = Math.round(Math.min(120, Math.max(34, W * 0.07)));      // how far it droops in the middle
-  const x1 = Math.round(W * 0.035), x2 = W - x1, mid = W / 2;
-  const top = 34, y0 = top + t / 2, H = Math.round(y0 + sag + t / 2 + 16), notch = Math.round(t * 0.32);
+  const sag = Math.round(Math.min(90, Math.max(30, span * 0.07)));    // how far it droops in the middle
+  const top = Math.round(Math.min(120, Math.max(46, W * 0.07)));      // length of the strings
+  const y0 = top + t / 2, H = Math.round(y0 + sag + t / 2 + 16), notch = Math.round(t * 0.32);
   const q = dy => `M${x1} ${y0 + dy} Q${mid} ${y0 + dy + 2 * sag} ${x2} ${y0 + dy}`;
   const cloth = `M${x1} ${y0 - t / 2} Q${mid} ${y0 - t / 2 + 2 * sag} ${x2} ${y0 - t / 2} L${x2 - notch} ${y0} L${x2} ${y0 + t / 2} Q${mid} ${y0 + t / 2 + 2 * sag} ${x1} ${y0 + t / 2} L${x1 + notch} ${y0} Z`;
   const avail = (x2 - x1) - 2 * notch - 40;
@@ -2228,7 +2229,7 @@ function champBanner(){
   const nx1 = Math.round(x1 * 0.45), nx2 = W - nx1, sw = Math.max(2, f1 / 14);
   const font = 'font-family="Fraunces,Georgia,serif" font-weight="800" text-anchor="middle" stroke-linejoin="round" paint-order="stroke"';
   return `<svg role="img" aria-label="Congratulations ${esc(name)}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
-    <defs><linearGradient id="champCloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hot2,#ef4444)"/><stop offset="1" style="stop-color:var(--hot3,#b91c2c)"/></linearGradient>
+    <defs><linearGradient id="champCloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient>
     <path id="champP1" d="${q(-0.1 * f1)}"/><path id="champP2" d="${q(0.75 * f1)}"/></defs>
     <line x1="${nx1}" y1="5" x2="${x1 + notch * 0.3}" y2="${top + 3}" stroke="#2b1a10" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/>
     <line x1="${nx2}" y1="5" x2="${x2 - notch * 0.3}" y2="${top + 3}" stroke="#2b1a10" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/>
@@ -2239,8 +2240,8 @@ function champBanner(){
       <path d="${cloth}" fill="url(#champCloth)" stroke="#ffd84d" stroke-width="3.5" stroke-linejoin="round"/>
       <path d="${q(-t / 2 + 9)}" fill="none" stroke="#fff4d6" stroke-opacity=".75" stroke-width="2" stroke-dasharray="7 6"/>
       <path d="${q(t / 2 - 9)}" fill="none" stroke="#fff4d6" stroke-opacity=".75" stroke-width="2" stroke-dasharray="7 6"/>
-      <text ${font} font-size="${f1}" fill="#fff8e1" stroke="#7a0f1a" stroke-width="${sw}" letter-spacing="1"><textPath href="#champP1" startOffset="50%">Congratulations</textPath></text>
-      <text ${font} font-size="${f2}" fill="#ffe27a" stroke="#7a0f1a" stroke-width="${Math.max(2, f2 / 12)}"><textPath href="#champP2" startOffset="50%">${esc(name)}</textPath></text>
+      <text ${font} font-size="${f1}" fill="#fff8e1" stroke="#0b1b52" stroke-width="${sw}" letter-spacing="1"><textPath href="#champP1" startOffset="50%">Congratulations</textPath></text>
+      <text ${font} font-size="${f2}" fill="#ffe27a" stroke="#0b1b52" stroke-width="${Math.max(2, f2 / 12)}"><textPath href="#champP2" startOffset="50%">${esc(name)}</textPath></text>
     </g></svg>`;
 }
 addEventListener('resize', () => {
