@@ -365,6 +365,13 @@ nav a.on{box-shadow:inset 3px 0 0 var(--hot,#dc2626)}
 .chip{border-color:color-mix(in srgb,var(--hot,#dc2626) 55%,var(--bd))}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--hot4,#ef4444)}
 #rim canvas{display:block}
+/* season champion banner: hangs from two strings and sags across the whole top of the site */
+#champ{position:relative;z-index:2;line-height:0;overflow:hidden}
+#champ:empty{display:none}
+#champ svg{display:block;max-width:100%;filter:drop-shadow(0 7px 7px rgba(0,0,0,.45))}
+.champ-sway{transform-box:view-box;transform-origin:50% 0;animation:champsway 7s ease-in-out infinite}
+@keyframes champsway{0%,100%{transform:rotate(-.22deg)}50%{transform:rotate(.22deg)}}
+@media(prefers-reduced-motion:reduce){.champ-sway{animation:none}}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
 <!-- Web Monetization (Interledger / Open Payments): invisible, no UI, no tracking.
@@ -414,6 +421,8 @@ let SHOPFILE = null, SHOPFILE_URL = '';
 let SPECIAL = [], SHELD = [], SHOLD = [], SPFILE = null, SPFILE_URL = '';
 // Christmas events (Naughty vs Nice, Advent Calendar, Secret Santa, Present Market)
 let XM = null, XMERR = '', GACK = false;
+// season champion banner + season reset info (champion_on, champion, last_reset_at)
+let CHAMP = null, CHAMP_W = 0;
 const TRADING = new Set();   // markets where a quick bet was just placed: hides the quick-trade buttons right away, before the server answers
 let lastRender = 0;
 let LBX = true, LBSORT = 'tokens_desc';
@@ -426,7 +435,7 @@ const CK = {bg:'--bg', card:'--card', fg:'--fg', acc:'--acc'};
 const AVURL = SUPABASE_URL + '/storage/v1/object/public/avatars/';
 const SHOPURL = SUPABASE_URL + '/storage/v1/object/public/shop-art/';
 const PATS = {wrapping:'Wrapping paper', ornaments:'Ornaments', winter:'Winter wonderland', hanukkah:'Hanukkah', kwanzaa:'Kwanzaa', solstice:'Winter solstice', posadas:'Las Posadas', lucia:'St. Lucia Day', nye:"New Year's Eve"};
-const CRIT = {top_streak:'Highest daily streak (ties share it)', top_referrals:'Most referrals (ties share it)', top_trades:'Most trades in the Trading Frenzy (ties share it)'};
+const CRIT = {top_streak:'Highest daily streak (ties share it)', top_referrals:'Most referrals (ties share it)', top_trades:'Most trades in the Trading Frenzy (ties share it)', champion:'The season champion (crowned in Admin tools)'};
 const IC = {markets:'M3 17l6-6 4 4 8-8M15 7h6v6', portfolio:'M3 8h18v12H3zM8 8V5h8v3', leaderboard:'M6 20V10M12 20V4M18 20v-7', shop:'M5 7h14l-1 13H6zM9 7a3 3 0 016 0', rules:'M6 3h12v18H6zM9 8h6M9 12h6', suggest:'M12 5v14M5 12h14', create:'M12 5v14M5 12h14', review:'M5 12l5 5 9-10', admin:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', ideas:'M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z', teams:'M4 4l16 16M20 4L4 20M3 8l5-5M16 21l5-5M21 8l-5-5M8 21l-5-5', advent:'M5 5h14a1 1 0 011 1v14H4V6a1 1 0 011-1zM4 10h16M8 3v4M16 3v4M8 14h1M12 14h1M16 14h1M8 17h1M12 17h1', santa:'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 5.5 8 4s4 1 4 3zM12 7c3 0 5-1.5 4-3s-4 1-4 3z'};
 const svg = d => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const ico = d => d[0] === '@' ? `<span class="ni">${d.slice(1)}</span>` : svg(d);
@@ -834,7 +843,7 @@ const lbRow = (i, u, val, s) => {
   return `<a class="lbr${me && u === me.username ? ' mine' : ''}" href="#/user/${encodeURIComponent(u)}"${bn ? ` style="${esc(bannerStyle(bn))}"` : ''}><span class="rank r${i < 3 ? i + 1 : 0}">${i + 1}</span><span>${nm(u, s, true)}</span><span class="val">${val}</span></a>`;
 };
 
-const SEASON_END = new Date('2027-01-01T00:00:00-08:00');
+let SEASON_END = new Date('2027-01-01T00:00:00-08:00');   // replaced by the value from the database once it loads
 function cdText(){
   const ms = SEASON_END - Date.now();
   if (ms <= 0) return 'The season has ended. Trading is closed.';
@@ -1119,7 +1128,7 @@ const HEAVY = new Set(['co', 'shop', 'special']);
 const COSM = new Set(['buy_item', 'equip_item', 'set_look', 'set_avatar_path', 'change_username', 'reset_avatar', 'xmas_set_prize', 'set_role', 'redeem_invite']);
 let PTS = {}, PTSat = {}, IDEAN = 0;
 const bust = all => { for (const k in AT) if (all || !HEAVY.has(k)) AT[k] = 0; PTSat = {}; };
-const TTL = {ev:120e3, act:90e3, pts:60e3, lb:45e3, final:300e3, staff:120e3, inv:120e3, pr:90e3, streak:60e3, sboard:90e3, co:300e3, shop:600e3, special:300e3, te:30e3, stats:30e3, hist:30e3, ideas:60e3, xm:60e3};
+const TTL = {ev:120e3, act:90e3, pts:60e3, lb:45e3, final:300e3, staff:120e3, inv:120e3, pr:90e3, streak:60e3, sboard:90e3, co:300e3, shop:600e3, special:300e3, te:30e3, stats:30e3, hist:30e3, ideas:60e3, xm:60e3, champ:120e3};
 const EXTRAS = {markets:['act'], market:[], leaderboard:['lb','final','sboard'], admin:['staff','inv','final','special'], suggest:['pr'], review:['pr'], shop:['shop'], account:['stats','hist','shop'], inventory:['shop','special'], ideas:['ideas'], teams:['xm'], advent:['xm'], santa:['xm']};
 const BLOCKING = {leaderboard:1, admin:1, suggest:1, review:1, shop:1, account:1, inventory:1, ideas:1, teams:1, advent:1, santa:1};
 
@@ -1165,6 +1174,17 @@ const FETCH = {
   hist: async () => { const r = await sb.rpc('my_trades'); HIST = r.data || []; return r; },
   ideas: async () => { const r = await sb.from('site_ideas').select('id,body,status,created_at,profiles(username)').order('created_at', {ascending:false}).limit(200); IDEAS = r.data || []; IDEAN = IDEAS.filter(x => x.status === 'new').length; return r; },
   // Christmas events: team scores, my team, today's Present Market, Advent doors, Secret Santa gifts, Golden Boosts
+  // champion banner: tiny, and it must never break the site if the SQL has not been run yet
+  champ: async () => {
+    const r = await sb.rpc('season_info');
+    CHAMP = (!r.error && r.data && r.data[0]) || null;
+    // the season end lives in the database now (a new season can have a new end date)
+    if (CHAMP && CHAMP.ends_at) {
+      const d = new Date(CHAMP.ends_at);
+      if (+d !== +SEASON_END) { SEASON_END = d; seasonOver = Date.now() >= SEASON_END; setTimeout(render, 0); }
+    }
+    return {};
+  },
   xm: async () => {
     const r = await sb.rpc('xmas_info');
     XMERR = (r.error && r.error.message) || '';
@@ -1180,7 +1200,7 @@ async function ensureExtras(){
   if (!me) return;
   const page = (location.hash.slice(2) || 'markets').split('/')[0];
   const keys = new Set(EXTRAS[page] || []);
-  ['ev', 'streak', 'co', 'shop', 'special', 'xm'].forEach(k => keys.add(k));
+  ['ev', 'streak', 'co', 'shop', 'special', 'xm', 'champ'].forEach(k => keys.add(k));
   if (me.role !== 'user') keys.add('pr');
   if (me.role === 'owner') keys.add('ideas');
   const stale = [...keys].filter(k => !AT[k] || Date.now() - AT[k] > TTL[k]);
@@ -1193,11 +1213,12 @@ async function ensureExtras(){
     LOADED[k] = true;
   }));
   const cur = (location.hash.slice(2) || 'markets').split('/')[0];
-  const quiet = ['ev', 'streak', 'xm'];
+  const quiet = ['ev', 'streak', 'xm', 'champ'];
   const presentMoved = (XM ? XM.present_market_id : null) !== prevPresent;
   if (stale.every(k => quiet.includes(k)) && !firstLoad.includes('xm') && !presentMoved && cur === page && page !== 'teams' && page !== 'advent' && page !== 'santa') {
     const rb = $('#rb'); if (rb) rb.innerHTML = giftBanner() + xmasBanner();
     const sw = $('#stkw'); if (sw) sw.innerHTML = streakBadge();
+    const ch = $('#champ'); if (ch) ch.innerHTML = champBanner();
     return;
   }
   render();
@@ -1208,7 +1229,7 @@ function resetCaches(){
   for (const k in LOADED) delete LOADED[k];
   STK = null; SBD = []; STK_OPEN = false; UP = {}; UPtok = {}; CO = {}; SHOP = []; OWN = []; STAT = null; HIST = []; IDEAS = [];
   SPECIAL = []; SHELD = []; SHOLD = [];
-  XM = null; GACK = false; PTS = {}; PTSat = {}; IDEAN = 0; RA_FOR = null;
+  XM = null; GACK = false; PTS = {}; PTSat = {}; IDEAN = 0; RA_FOR = null; CHAMP = null;
 }
 
 let RA_FOR = null, RA_BUSY = false, RA_AT = 0;   // resolution pop-up state
@@ -1701,7 +1722,7 @@ const hrs = s => +((+s || 3600) / 3600).toFixed(2) + 'h';
 const statusRows = (list, who) => list.map(p => `<tr><td>${esc(p.question)}</td>${who ? `<td>${p.profiles ? nm(p.profiles.username) : 'deleted user'}</td>` : ''}<td>${hrs(p.cooldown_seconds)}</td><td><span class="chip">${p.status}</span></td><td>${p.note ? esc(p.note) : '<span class="mut">none</span>'}</td></tr>`).join('');
 
 const pgRules = () => `<h1>Rules</h1><div class="card" style="max-width:760px">
-  <h2 style="margin-top:0">The season</h2><p>The season ends on <b>January 1, 2027 at 12:00 AM Pacific Time (midnight at the end of December 31)</b>. The countdown is at the top of every page. When it reaches zero, trading closes.</p>
+  <h2 style="margin-top:0">The season</h2><p>The season ends on <b>${SEASON_END.toLocaleString('en-US', {dateStyle:'long', timeStyle:'short', timeZone:'America/Los_Angeles'})} Pacific Time</b>. The countdown is at the top of every page. When it reaches zero, trading closes. After that the final standings are recorded, the champion is celebrated with a banner at the top of the site, and the next season starts fresh: everyone's tokens, streaks and open positions are reset (markets that are still open stay open).</p>
   <h2>Your tokens</h2><p>Everyone starts with <b>1,000 tokens</b> (players who join during December start with <b>2,000</b>). Tokens are free, there is nothing to buy with real money, and they cannot be bought or sold. You can spend tokens on profile icons and banners in the Shop.</p>
   <h2>Trading</h2><p>You can trade on any open market. Buy YES or NO with your tokens. The odds move as people buy, so buying early at a low price pays more if you are right. You can cash out a position before the market resolves. Everyone can trade every open market, including markets they suggested.</p>
   <p><b>Cooldown:</b> after you buy in a market, you cannot buy or cash out in that same market until its cooldown ends. Cashing out does not start a new cooldown. You can hold one position per market at a time, so cash out before betting again. The length is shown on each market page.</p>
@@ -1750,7 +1771,7 @@ function pgReview(){
   ${done.length ? `<h2>Already reviewed</h2><div class="card"><table><tr><th>Question</th><th>Suggested by</th><th>Cooldown</th><th>Result</th><th>Comment</th></tr>${statusRows(done, true)}</table></div>` : ''}`;
 }
 
-const pgAdmin = () => `<h1>Admin tools</h1><div class="grid"><div class="card"><b>Season</b>${Date.now() >= SEASON_END ? (FINAL.length ? '<p class="mut">Final standings are recorded.</p>' : '<p class="mut">Click right after the season ends, before resolving or voiding any market.</p><button onclick="recordFinal()">Record final standings</button>') : '<p class="mut">Available after the season ends.</p>'}</div><div class="card"><b>Invite codes</b><p class="mut">Send a one-time code. They sign up, then redeem it on their Account page.</p>
+const pgAdmin = () => `<h1>Admin tools</h1><div class="grid"><div class="card"><b>Season</b>${Date.now() >= SEASON_END ? (FINAL.length ? '<p class="mut">Final standings are recorded.</p>' + resetBlock() : '<p class="mut">Click right after the season ends, before resolving or voiding any market.</p><button onclick="recordFinal()">Record final standings</button>') : '<p class="mut">Available after the season ends.</p>'}</div>${champAdminCard()}<div class="card"><b>Invite codes</b><p class="mut">Send a one-time code. They sign up, then redeem it on their Account page.</p>
   <button onclick="inv()">New admin invite code</button><p class="mut">Unused: ${INV.filter(i => !i.used_by).map(i => '<code>' + esc(i.code) + '</code>').join(' ') || 'none'}</p></div>
   <div class="card"><b>Promote by username</b><input id="pu" placeholder="Username"><div class="row"><button onclick="setRole($('#pu').value,'admin')">Make admin</button></div></div>
   <div class="card"><b>Reset a profile picture</b><input id="ra" placeholder="Username"><div class="row"><button onclick="rpc('reset_avatar',{p_username:$('#ra').value},'Picture reset')">Reset</button></div></div>
@@ -2013,7 +2034,7 @@ const specialAdminCard = () => `<div class="card" style="grid-column:1/-1"><b>Sp
   <p class="mut">These are earned, not bought. The player who qualifies gets the item equipped automatically (they can still unequip it), and it moves to the next player as soon as someone else takes the lead. Ties share it. Banners work best around 10:1 (like 1000 × 100); transparent PNGs work well for icons.</p>
   <div class="row"><label class="mut">Type<select id="spk" onchange="showSpecialPreview()"><option value="banner">Banner</option><option value="icon">Icon</option></select></label>
   <label class="mut">Name<input id="spn" maxlength="30" placeholder="e.g. Streak Champion"></label>
-  <label class="mut">Given to<select id="spc"><option value="top_streak">${CRIT.top_streak}</option><option value="top_referrals">${CRIT.top_referrals}</option><option value="top_trades">${CRIT.top_trades}</option></select></label></div>
+  <label class="mut">Given to<select id="spc"><option value="top_streak">${CRIT.top_streak}</option><option value="top_referrals">${CRIT.top_referrals}</option><option value="top_trades">${CRIT.top_trades}</option><option value="champion">${CRIT.champion}</option></select></label></div>
   <div class="row"><label class="up"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="pickSpecialFile(this)" hidden><span class="btn">Choose image</span></label>
   <span class="mut">${SPFILE ? esc(SPFILE.name) : 'No image chosen'}</span>
   <button onclick="uploadSpecialItem()" ${SPFILE ? '' : 'disabled'}>Upload and create</button></div>
@@ -2188,6 +2209,46 @@ function streakBadge(){
   return `<div id="stk">${panel}${xmasFab()}<button class="stk-btn${n ? '' : ' off'}" onclick="toggleStk()" aria-label="Streak details" title="Daily trading streak"><span class="tk">🔥</span><b>${n}</b></button></div>`;
 }
 
+// ---------- Season champion banner ----------
+// a cloth banner hung from two strings; it sags in an arc across the full width, with the text bent along it
+function champBanner(){
+  if (!CHAMP || !CHAMP.champion_on || !CHAMP.champion) return '';
+  const W = Math.max(300, document.documentElement.clientWidth || innerWidth || 1000), name = String(CHAMP.champion);
+  CHAMP_W = W;
+  const f1 = Math.round(Math.min(66, Math.max(24, W * 0.08)));      // size of "Congratulations"
+  const t = Math.round(f1 * 2.15);                                    // thickness of the cloth
+  const sag = Math.round(Math.min(120, Math.max(34, W * 0.07)));      // how far it droops in the middle
+  const x1 = Math.round(W * 0.035), x2 = W - x1, mid = W / 2;
+  const top = 34, y0 = top + t / 2, H = Math.round(y0 + sag + t / 2 + 16), notch = Math.round(t * 0.32);
+  const q = dy => `M${x1} ${y0 + dy} Q${mid} ${y0 + dy + 2 * sag} ${x2} ${y0 + dy}`;
+  const cloth = `M${x1} ${y0 - t / 2} Q${mid} ${y0 - t / 2 + 2 * sag} ${x2} ${y0 - t / 2} L${x2 - notch} ${y0} L${x2} ${y0 + t / 2} Q${mid} ${y0 + t / 2 + 2 * sag} ${x1} ${y0 + t / 2} L${x1 + notch} ${y0} Z`;
+  const avail = (x2 - x1) - 2 * notch - 40;
+  const f2 = Math.max(14, Math.min(Math.round(f1 * 0.72), Math.floor(avail / (name.length * 0.64))));
+  const nx1 = Math.round(x1 * 0.45), nx2 = W - nx1, sw = Math.max(2, f1 / 14);
+  const font = 'font-family="Fraunces,Georgia,serif" font-weight="800" text-anchor="middle" stroke-linejoin="round" paint-order="stroke"';
+  return `<svg role="img" aria-label="Congratulations ${esc(name)}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="champCloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hot2,#ef4444)"/><stop offset="1" style="stop-color:var(--hot3,#b91c2c)"/></linearGradient>
+    <path id="champP1" d="${q(-0.1 * f1)}"/><path id="champP2" d="${q(0.75 * f1)}"/></defs>
+    <line x1="${nx1}" y1="5" x2="${x1 + notch * 0.3}" y2="${top + 3}" stroke="#2b1a10" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/>
+    <line x1="${nx2}" y1="5" x2="${x2 - notch * 0.3}" y2="${top + 3}" stroke="#2b1a10" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/>
+    <line x1="${nx1}" y1="5" x2="${x1 + notch * 0.3}" y2="${top + 3}" stroke="#fff4d6" stroke-width="3" stroke-linecap="round"/>
+    <line x1="${nx2}" y1="5" x2="${x2 - notch * 0.3}" y2="${top + 3}" stroke="#fff4d6" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="${nx1}" cy="5" r="6" fill="#ffd84d" stroke="#fff4d6" stroke-width="1.5"/><circle cx="${nx2}" cy="5" r="6" fill="#ffd84d" stroke="#fff4d6" stroke-width="1.5"/>
+    <g class="champ-sway">
+      <path d="${cloth}" fill="url(#champCloth)" stroke="#ffd84d" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="${q(-t / 2 + 9)}" fill="none" stroke="#fff4d6" stroke-opacity=".75" stroke-width="2" stroke-dasharray="7 6"/>
+      <path d="${q(t / 2 - 9)}" fill="none" stroke="#fff4d6" stroke-opacity=".75" stroke-width="2" stroke-dasharray="7 6"/>
+      <text ${font} font-size="${f1}" fill="#fff8e1" stroke="#7a0f1a" stroke-width="${sw}" letter-spacing="1"><textPath href="#champP1" startOffset="50%">Congratulations</textPath></text>
+      <text ${font} font-size="${f2}" fill="#ffe27a" stroke="#7a0f1a" stroke-width="${Math.max(2, f2 / 12)}"><textPath href="#champP2" startOffset="50%">${esc(name)}</textPath></text>
+    </g></svg>`;
+}
+addEventListener('resize', () => {
+  const el = $('#champ');
+  if (!el || !CHAMP || !CHAMP.champion_on) return;
+  if (Math.abs((document.documentElement.clientWidth || 0) - CHAMP_W) < 24) return;
+  el.innerHTML = champBanner();
+});
+
 // ---------- shell + router ----------
 function render(){
   lastRender = Date.now();
@@ -2205,7 +2266,7 @@ function render(){
   const waiting = BLOCKING[pg] && (EXTRAS[pg] || []).some(k => !LOADED[k]);
   const body = !pages[pg] ? '<p>Page not found.</p>' : (pg in ok && !ok[pg]) ? '<p class="mut">You do not have access to this page.</p>' : waiting ? '<p class="mut">Loading...</p>' : pages[pg]();
 
-  $('#app').innerHTML = `<div id="shell"><nav><h2>EagleEye Market</h2>
+  $('#app').innerHTML = `<div id="champ">${champBanner()}</div><div id="shell"><nav><h2>EagleEye Market</h2>
     ${link('teams', 'Naughty vs Nice')}${link('advent', 'Advent Calendar', doorReady() ? '1' : '')}${link('santa', 'Secret Santa', giftsUnseen() || '')}${link('markets', 'Markets')}${link('portfolio', 'Portfolio')}${link('leaderboard', 'Leaderboard')}${link('shop', 'Shop')}${link('ideas', 'Idea Box', ideaNew() || '')}${link('rules', 'Rules')}
     ${staff ? link('create', 'Create market') + link('review', 'Review', pend || '') : link('suggest', 'Suggest a market')}
     ${owner ? link('admin', 'Admin tools') : ''}
@@ -2338,6 +2399,38 @@ const res = (id, o) => confirm(o === 'void' ? 'Cancel this market and refund eve
 const inv = () => rpc('make_invite').then(c => c && prompt('Share this one-time code:', c));
 const setRole = (u, r) => rpc('set_role', {p_username:u, p_role:r});
 const recordFinal = () => confirm('Record the final standings now? This can only be done once.') && rpc('record_final_standings');
+
+// season reset (after the final standings are recorded)
+const resetBlock = () => `<p class="mut">Ready for the next season. This sets <b>every token balance</b> back to the starting balance, sets <b>every streak</b> to 0, removes <b>every open position</b> (no refund) and <b>reopens trading</b> until the end date you pick. Markets that are still open stay open with their odds. The champion banner stays up until you remove it. A safety copy is saved first.</p>
+  <label class="mut">New season ends<input id="nse" type="datetime-local"></label>
+  <div class="row"><button onclick="startSeason()">Start new season</button></div>`;
+async function startSeason(){
+  const v = ($('#nse') || {}).value;
+  if (!v) return toast('Pick the end date and time of the new season first.');
+  const end = new Date(v);
+  if (!(end > Date.now())) return toast('The new season must end in the future.');
+  if (!confirm("Start the new season?\n\nEveryone's tokens go back to the starting balance, all streaks reset to 0 and all open positions are removed with no refund. Markets that are still open stay as they are. Trading reopens and the new season ends " + end.toLocaleString() + " (your device's time zone).\n\nThis cannot be undone from the site.")) return;
+  const r = await rpc('start_new_season', {p_next_end: end.toISOString()});
+  if (r) toast(`New season started: ${r.balances_reset} balances reset, ${r.positions_removed} positions removed.`);
+}
+
+// champion banner (owner)
+const champAdminCard = () => {
+  const on = !!(CHAMP && CHAMP.champion_on && CHAMP.champion);
+  const first = FINAL.length ? FINAL[0].username : '';
+  return `<div class="card"><b>🏆 Champion banner</b>
+    <p class="mut">Gives the champion the <b>Season Champion banner and icon</b> and shows the big hanging "Congratulations" banner at the top of every page for everyone.${on ? '' : ' It is off right now.'}</p>
+    ${on ? `<p style="margin:6px 0">Showing for ${nm(CHAMP.champion)}</p>` : ''}
+    <label class="mut">Champion<input id="chn" maxlength="20" placeholder="${first ? esc(first) + ' (#1 in the final standings)' : 'Username'}"></label>
+    <div class="row"><button onclick="crownChamp()">${on ? 'Change champion' : 'Crown champion'}</button>${on ? '<button class="g" onclick="uncrownChamp()">Remove banner</button>' : ''}</div>
+    <p class="mut" style="margin-bottom:0">Leave the box empty to crown the #1 player from the final standings. To use your own art, add a banner or icon under "Special banners and icons" and pick "The season champion".</p></div>`;
+};
+async function crownChamp(){
+  const n = $('#chn').value.trim();
+  const r = await rpc('set_champion', {p_username: n || null, p_on: true});
+  if (r) toast('Crowned ' + r + '!');
+}
+const uncrownChamp = () => confirm('Remove the champion banner for everyone?') && rpc('set_champion', {p_username: null, p_on: false});
 const redeem = () => rpc('redeem_invite', {p_code:$('#ic').value});
 
 async function checkReferralAlerts(){
