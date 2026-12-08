@@ -366,7 +366,7 @@ nav a.on{box-shadow:inset 3px 0 0 var(--hot,#dc2626)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--hot4,#ef4444)}
 #rim canvas{display:block}
 /* season champion banner: hangs from two strings and sags across the whole top of the site */
-#champ{position:fixed;top:0;left:0;width:100%;height:0;z-index:45;line-height:0;overflow:visible;pointer-events:none}
+#champ{position:absolute;top:0;left:0;width:100%;height:0;z-index:45;line-height:0;overflow:visible;pointer-events:none}
 #champ:empty{display:none}
 #champ svg{display:block;max-width:100%;filter:drop-shadow(0 7px 7px rgba(0,0,0,.45))}
 .champ-sway{transform-box:view-box;transform-origin:50% 0;animation:champsway 7s ease-in-out infinite}
@@ -2219,14 +2219,14 @@ function champBanner(){
   const x1 = Math.round(W * (W < 640 ? 0.06 : 0.2)), x2 = W - x1, mid = W / 2, span = x2 - x1;   // narrower cloth = more string
   const f1 = Math.round(Math.min(54, Math.max(22, span * 0.07)));    // size of "Congratulations"
   const t = Math.round(f1 * 2.15);                                    // thickness of the cloth
-  const sag = Math.round(Math.min(90, Math.max(30, span * 0.07)));    // how far it droops in the middle
-  const top = Math.round(Math.min(120, Math.max(46, W * 0.07)));      // length of the strings
+  const sag = Math.round(Math.min(150, Math.max(44, span * 0.12)));    // how far it droops in the middle
+  const top = Math.round(Math.min(200, Math.max(80, W * 0.13)));      // length of the strings
   const y0 = top + t / 2, H = Math.round(y0 + sag + t / 2 + 16), notch = Math.round(t * 0.32);
   const q = dy => `M${x1} ${y0 + dy} Q${mid} ${y0 + dy + 2 * sag} ${x2} ${y0 + dy}`;
   const cloth = `M${x1} ${y0 - t / 2} Q${mid} ${y0 - t / 2 + 2 * sag} ${x2} ${y0 - t / 2} L${x2 - notch} ${y0} L${x2} ${y0 + t / 2} Q${mid} ${y0 + t / 2 + 2 * sag} ${x1} ${y0 + t / 2} L${x1 + notch} ${y0} Z`;
   const avail = (x2 - x1) - 2 * notch - 40;
   const f2 = Math.max(14, Math.min(Math.round(f1 * 0.72), Math.floor(avail / (name.length * 0.64))));
-  const nx1 = Math.round(x1 * 0.45), nx2 = W - nx1, sw = Math.max(2, f1 / 14);
+  const nx1 = 7, nx2 = W - 7, sw = Math.max(2, f1 / 14);
   const font = 'font-family="Fraunces,Georgia,serif" font-weight="800" text-anchor="middle" stroke-linejoin="round" paint-order="stroke"';
   return `<svg role="img" aria-label="Congratulations ${esc(name)}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="champCloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient>
